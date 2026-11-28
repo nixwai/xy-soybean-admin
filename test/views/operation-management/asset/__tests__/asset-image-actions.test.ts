@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
 import { useAssetImageDelete } from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-delete';
 import { useAssetImageMove } from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-move';
-import { useAssetImageMoveOptions } from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-move-options';
+import {
+  filterAssetImageMoveOption,
+  useAssetImageMoveOptions
+} from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-move-options';
 import { useAssetImageRename } from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-rename';
 
 const api = vi.hoisted(() => ({
@@ -86,8 +89,12 @@ describe('素材图片详情操作', () => {
     resolve({ data: folders, error: null });
     expect(await old).toBe(false);
     expect(options.options.value).toEqual([
-      { label: '当前文件夹', value: '10' },
-      { label: '子文件夹', value: '11' }
+      {
+        label: 'admin',
+        value: 'owner:1',
+        navigationOnly: true,
+        children: [{ label: '当前文件夹', value: '10', children: [{ label: '子文件夹', value: '11' }] }]
+      }
     ]);
     scope.stop();
   });
@@ -126,10 +133,29 @@ describe('素材图片详情操作', () => {
       item.value = image;
       api.fetchAssetFolderTree.mockResolvedValueOnce({ data: folders, error: null });
       expect(await moveOptions.load()).toBe(true);
-      expect(moveOptions.options.value).toContainEqual({ label: '子文件夹', value: '11' });
+      expect(moveOptions.options.value).toEqual([
+        {
+          label: '当前文件夹',
+          value: '10',
+          navigationOnly: true,
+          children: [{ label: '子文件夹', value: '11' }]
+        },
+        { label: '其他文件夹', value: '12' }
+      ]);
     } finally {
       scope.stop();
     }
+  });
+
+  it('按完整路径搜索可选文件夹，不返回仅供展开的节点', () => {
+    const owner = { label: 'Admin', value: 'owner:1', navigationOnly: true };
+    const parent = { label: '当前文件夹', value: '10', navigationOnly: true };
+    const child = { label: '子文件夹', value: '11' };
+    expect(filterAssetImageMoveOption(' admin ', child, [owner, parent, child])).toBe(true);
+    expect(filterAssetImageMoveOption('当前文件夹 / 子文件夹', child, [owner, parent, child])).toBe(true);
+    expect(filterAssetImageMoveOption('其他文件夹', child, [owner, parent, child])).toBe(false);
+    expect(filterAssetImageMoveOption('admin', owner, [owner])).toBe(false);
+    expect(filterAssetImageMoveOption('当前', parent, [owner, parent])).toBe(false);
   });
 
   it('未选目标或目标为当前文件夹时不提交，移动成功才刷新', async () => {

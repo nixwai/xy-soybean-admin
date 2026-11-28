@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue';
-import { NAlert, NButton, NModal, NSelect, NSpace } from 'naive-ui';
+import { NAlert, NButton, NCascader, NModal, NSpace, NSpin } from 'naive-ui';
+import type { CascaderOption, CascaderProps } from 'naive-ui';
 import { useAssetContextStore } from '@/views/operation-management/asset/store';
 import { useAssetImageMove } from '../hooks/use-asset-image-move';
-import { useAssetImageMoveOptions } from '../hooks/use-asset-image-move-options';
+import { filterAssetImageMoveOption, useAssetImageMoveOptions } from '../hooks/use-asset-image-move-options';
 
 const assetContext = useAssetContextStore();
 const emit = defineEmits<{ success: [id: string] }>();
@@ -34,6 +35,15 @@ function open(target: ApiManagement.AssetImage) {
   void load();
 }
 
+/** 保留账号和当前位置的展开能力，但不为其显示选择框。 */
+const renderOptionPrefix: CascaderProps['renderPrefix'] = ({ option, node }) => (option.navigationOnly ? null : node);
+
+function selectFolder(value: string | number | null, option: CascaderOption | null) {
+  if (value === null || (typeof value === 'string' && option && !option.navigationOnly)) {
+    targetFolderId.value = value;
+  }
+}
+
 defineExpose({ open, close });
 </script>
 
@@ -49,14 +59,22 @@ defineExpose({ open, close });
     <NAlert v-if="loadError" type="error" title="目标文件夹加载失败">
       <NButton text type="primary" @click="load">重试</NButton>
     </NAlert>
-    <NSelect
-      v-else
-      v-model:value="targetFolderId"
-      :options="options"
-      :loading="loading"
-      :disabled="loading || submitting"
-      :placeholder="loading ? '正在加载目标文件夹…' : '请选择目标文件夹'"
-    />
+    <NSpin v-else :show="loading" size="small">
+      <NCascader
+        :value="targetFolderId"
+        :options="options"
+        :filter="filterAssetImageMoveOption"
+        :render-prefix="renderOptionPrefix"
+        :disabled="loading || submitting"
+        :placeholder="loading ? '正在加载目标文件夹…' : '请选择或搜索目标文件夹'"
+        check-strategy="all"
+        filterable
+        clearable
+        show-path
+        aria-label="目标文件夹"
+        @update:value="selectFolder"
+      />
+    </NSpin>
     <template #footer>
       <NSpace justify="end">
         <NButton @click="close">取消</NButton>

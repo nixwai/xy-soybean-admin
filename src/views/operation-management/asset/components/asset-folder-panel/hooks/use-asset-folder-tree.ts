@@ -38,8 +38,6 @@ export function useAssetFolderTree() {
       owners.value[0]?.owner ?? { id: authStore.userInfo.userId, username: authStore.userInfo.userId }
     )
   );
-  /** 顶层新建入口仅要求新建权限；全部视图的进入已由 canViewAll 在范围切换处收口。 */
-  const canCreateTopLevel = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_CREATE));
 
   /** 按当前查看范围读取文件夹树，并清理已失效的展开与选中状态。 */
   async function loadTree() {
@@ -73,7 +71,6 @@ export function useAssetFolderTree() {
   });
 
   return {
-    canCreateTopLevel,
     query,
     canViewAll,
     changeScope,

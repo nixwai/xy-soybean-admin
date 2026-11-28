@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { NButton, NCard, NDropdown, NEmpty, NSpace, NSpin, NSwitch, NTree } from 'naive-ui';
+import { PERMISSION_CODE } from '@/constants/permission';
+import { useAuth } from '@/hooks/business/auth';
 import { useAssetFolderContextMenu } from './hooks/use-asset-folder-context-menu';
 import { useAssetFolderTree } from './hooks/use-asset-folder-tree';
 import AssetFolderSearch from './components/asset-folder-search.vue';
@@ -11,8 +13,12 @@ defineOptions({
   name: 'AssetFolderPanel'
 });
 
+const { hasAuth } = useAuth();
+/** 顶层新建入口仅要求新建权限；全部视图的进入已由 canViewAll 在范围切换处收口。 */
+const canCreateTopLevel = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_CREATE));
+const hasAllAssetRead = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_ALL));
+
 const {
-  canCreateTopLevel,
   canViewAll,
   changeScope,
   expandedKeys,
@@ -53,6 +59,7 @@ onMounted(() => void loadTree());
     <template #header-extra>
       <NSpace align="center" :size="6">
         <NSwitch
+          v-if="hasAllAssetRead"
           :value="scopeAll"
           :disabled="!canViewAll"
           :rail-style="() => ({ minWidth: '72px' })"

@@ -1,20 +1,48 @@
 import { onScopeDispose, ref, watch } from 'vue';
+import type { CascaderOption } from 'naive-ui';
 import { fetchAssetFolderTree, fetchAssetFolderTreeAll } from '@/service/api';
 
 type MoveSource = Pick<ApiManagement.AssetImage, 'id' | 'folderId'>;
-type FolderOption = { label: string; value: string };
-
-/** 生成可选文件夹，排除图片的当前位置但保留其子文件夹。 */
-function collectOptions(nodes: ApiManagement.AssetFolderTreeNode[], excludedId: string): FolderOption[] {
+/** 保留真实目录层级；当前位置有子目录时保留为仅展开节点。 */
+function collectOptions(nodes: ApiManagement.AssetFolderTreeNode[], excludedId: string): CascaderOption[] {
   return nodes.flatMap(node => {
     const children = collectOptions(node.children, excludedId);
-    return node.id === excludedId ? children : [{ label: node.name, value: node.id }, ...children];
+    const navigationOnly = node.id === excludedId;
+    if (navigationOnly && !children.length) return [];
+    return [
+      {
+        label: node.name,
+        value: node.id,
+        ...(children.length ? { children } : {}),
+        ...(navigationOnly ? { navigationOnly: true } : {})
+      }
+    ];
   });
+}
+
+/** 全部视图按账号分组，账号节点本身不是文件夹。 */
+function buildOptions(owners: ApiManagement.AssetFolderOwnerTree[], excludedId: string, scopeAll: boolean) {
+  return owners.flatMap(({ owner, children }): CascaderOption[] => {
+    const folders = collectOptions(children, excludedId);
+    if (!scopeAll || !folders.length) return folders;
+    return [{ label: owner.username, value: `owner:${owner.id}`, navigationOnly: true, children: folders }];
+  });
+}
+
+/** 按文件夹完整路径匹配搜索词，不将仅供展开的节点作为结果。 */
+export function filterAssetImageMoveOption(pattern: string, option: CascaderOption, path: CascaderOption[]) {
+  if (option.navigationOnly) return false;
+  const normalize = (text: string) =>
+    text
+      .trim()
+      .replace(/\s*\/\s*/g, '/')
+      .toLowerCase();
+  return normalize(path.map(node => node.label).join('/')).includes(normalize(pattern));
 }
 
 /** 读取当前查看范围内的移动目标，忽略已失效的响应。 */
 export function useAssetImageMoveOptions(getItem: () => MoveSource | null, getScopeAll: () => boolean) {
-  const options = ref<FolderOption[]>([]);
+  const options = ref<CascaderOption[]>([]);
   const loading = ref(false);
   const loadError = ref(false);
   let requestId = 0;
@@ -39,16 +67,17 @@ export function useAssetImageMoveOptions(getItem: () => MoveSource | null, getSc
     if (!item || loading.value) return false;
     const id = ++requestId;
     const { folderId } = item;
+    const scopeAll = getScopeAll();
     loading.value = true;
     loadError.value = false;
     try {
-      const { data, error } = await (getScopeAll() ? fetchAssetFolderTreeAll() : fetchAssetFolderTree());
+      const { data, error } = await (scopeAll ? fetchAssetFolderTreeAll() : fetchAssetFolderTree());
       if (id !== requestId) return false;
       if (error || !Array.isArray(data?.owners)) {
         loadError.value = true;
         return false;
       }
-      options.value = data.owners.flatMap(group => collectOptions(group.children, folderId));
+      options.value = buildOptions(data.owners, folderId, scopeAll);
       return true;
     } catch {
       if (id === requestId) loadError.value = true;
