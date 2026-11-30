@@ -1,26 +1,24 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { NButton, NCard, NDropdown, NEmpty, NSpace, NSpin, NSwitch, NTree } from 'naive-ui';
-import { useAssetFolderContextMenu } from '../hooks/use-asset-folder-context-menu';
-import { useAssetFolderTree } from '../hooks/use-asset-folder-tree';
-import type { AssetTreeOption } from '../typings';
-import AssetSearchForm from './asset-search-form.vue';
-import FolderDeleteModal from './folder-delete-modal.vue';
-import FolderFormModal from './folder-form-modal.vue';
+import { PERMISSION_CODE } from '@/constants/permission';
+import { useAuth } from '@/hooks/business/auth';
+import { useAssetFolderContextMenu } from './hooks/use-asset-folder-context-menu';
+import { useAssetFolderTree } from './hooks/use-asset-folder-tree';
+import AssetFolderSearch from './components/asset-folder-search.vue';
+import FolderDeleteModal from './components/folder-delete-modal.vue';
+import FolderFormModal from './components/folder-form-modal.vue';
 
 defineOptions({
   name: 'AssetFolderPanel'
 });
 
-interface Emits {
-  /** 文件夹选中项变化，供右侧素材内容装配使用。 */
-  (event: 'select', node: AssetTreeOption | null): void;
-}
-
-const emit = defineEmits<Emits>();
+const { hasAuth } = useAuth();
+/** 顶层新建入口仅要求新建权限；全部视图的进入已由 canViewAll 在范围切换处收口。 */
+const canCreateTopLevel = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_CREATE));
+const hasAllAssetRead = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_ALL));
 
 const {
-  canCreateTopLevel,
   canViewAll,
   changeScope,
   expandedKeys,
@@ -29,7 +27,6 @@ const {
   personalOwnerNode,
   scopeAll,
   selectedKeys,
-  selectedNode,
   treeData,
   query
 } = useAssetFolderTree();
@@ -37,15 +34,6 @@ const { closeContextMenu, contextMenu, contextOptions, contextTarget, nodeProps 
 
 const formModalRef = ref<InstanceType<typeof FolderFormModal> | null>(null);
 const deleteModalRef = ref<InstanceType<typeof FolderDeleteModal> | null>(null);
-
-/** 将内部选中状态同步为面板公开事件，供右侧内容区域消费。 */
-watch(
-  selectedNode,
-  node => {
-    emit('select', node);
-  },
-  { immediate: true }
-);
 
 /** 右键菜单动作分派，节点是否可操作由各动作流程判断。 */
 function handleContextMenuSelect(key: string | number) {
@@ -71,6 +59,7 @@ onMounted(() => void loadTree());
     <template #header-extra>
       <NSpace align="center" :size="6">
         <NSwitch
+          v-if="hasAllAssetRead"
           :value="scopeAll"
           :disabled="!canViewAll"
           :rail-style="() => ({ minWidth: '72px' })"
@@ -97,7 +86,7 @@ onMounted(() => void loadTree());
       </NSpace>
     </template>
     <NSpin :show="loading">
-      <AssetSearchForm v-model:query="query" style="margin-bottom: 10px" />
+      <AssetFolderSearch v-model:query="query" style="margin-bottom: 10px" />
       <NTree
         v-if="treeData.length"
         v-model:selected-keys="selectedKeys"
