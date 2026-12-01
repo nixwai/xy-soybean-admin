@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "ckeditor": {
+      "source": "ckeditor/skills",
+      "commit": "ae49238d344742ac68aa5e8720ed4051fa63ff6b",
+      "sourceType": "github",
+      "skillPath": "skills/ckeditor/SKILL.md",
+      "computedHash": "5df84ac8318f5b2bdf2cb6b6346b934b28199740a221e46ec02ce2d2145e7167"
+    }
+  }
+}
