@@ -1,0 +1,49 @@
+<script setup lang="ts">
+const props = defineProps<{
+  show: boolean;
+  busy: boolean;
+  canPublish: boolean;
+  message: string | null;
+  version: Api.Article.ArticleSummary | null;
+}>();
+const emit = defineEmits<{ confirm: [id: string]; refresh: []; cancel: [] }>();
+</script>
+
+<template>
+  <NModal
+    :show="props.show"
+    preset="dialog"
+    type="warning"
+    title="线上版本已更新"
+    :mask-closable="false"
+    :close-on-esc="!props.busy"
+    :closable="!props.busy"
+    @update:show="!$event && emit('cancel')"
+  >
+    <p>{{ props.message }}</p>
+    <dl v-if="props.version" class="mt-12px grid grid-cols-[auto_1fr] gap-x-12px gap-y-5px break-all">
+      <dt>标题</dt>
+      <dd>{{ props.version.title }}</dd>
+      <dt>版本</dt>
+      <dd>V{{ props.version.version }}</dd>
+      <dt>版本 ID</dt>
+      <dd>{{ props.version.currentVersionId }}</dd>
+      <dt>发布时间</dt>
+      <dd>{{ props.version.publishedAt || '—' }}</dd>
+    </dl>
+    <template #action>
+      <NButton :disabled="props.busy" @click="emit('cancel')">取消发布</NButton>
+      <NButton v-if="!props.version" :loading="props.busy" :disabled="!props.canPublish" @click="emit('refresh')">
+        重新获取线上版本
+      </NButton>
+      <NButton
+        v-else
+        type="warning"
+        :disabled="!props.canPublish || props.busy"
+        @click="props.version.currentVersionId && emit('confirm', props.version.currentVersionId)"
+      >
+        确认基于此版本发布
+      </NButton>
+    </template>
+  </NModal>
+</template>

@@ -25,7 +25,23 @@ export const PERMISSION_CODE = {
   /** 删除素材图片。 */
   ASSET_IMAGE_DELETE: 'asset.image.delete',
   /** 移动素材图片。 */
-  ASSET_IMAGE_MOVE: 'asset.image.move'
+  ASSET_IMAGE_MOVE: 'asset.image.move',
+  /** 查看文章分类管理列表。 */
+  ARTICLE_CATEGORY_READ: 'article.category.read',
+  /** 新建文章分类。 */
+  ARTICLE_CATEGORY_CREATE: 'article.category.create',
+  /** 修改文章分类。 */
+  ARTICLE_CATEGORY_UPDATE: 'article.category.update',
+  /** 删除文章分类。 */
+  ARTICLE_CATEGORY_DELETE: 'article.category.delete',
+  /** 查看文章、历史版本及分类选项。 */
+  ARTICLE_READ: 'article.read',
+  /** 管理自己的文章草稿并上传文章图片。 */
+  ARTICLE_EDIT: 'article.edit',
+  /** 发布文章草稿。 */
+  ARTICLE_PUBLISH: 'article.publish',
+  /** 上架或下架文章。 */
+  ARTICLE_STATUS: 'article.status'
 } as const;
 
 /** 后端动态权限编码。 */

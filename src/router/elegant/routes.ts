@@ -46,8 +46,7 @@ export const generatedRoutes: GeneratedRoute[] = [
     meta: {
       title: 'home',
       i18nKey: 'route.home',
-      icon: 'mdi:monitor-dashboard',
-      order: 1
+      icon: 'mdi:monitor-dashboard'
     }
   },
   {
@@ -82,10 +81,43 @@ export const generatedRoutes: GeneratedRoute[] = [
     meta: {
       title: 'operation-management',
       i18nKey: 'route.operation-management',
-      icon: 'mdi:notebook-outline',
-      order: 2
+      icon: 'mdi:notebook-outline'
     },
     children: [
+      {
+        name: 'operation-management_article',
+        path: '/operation-management/article',
+        component: 'view.operation-management_article',
+        meta: {
+          title: 'operation-management_article',
+          i18nKey: 'route.operation-management_article',
+          permission: 'article.read',
+          icon: 'carbon:document'
+        }
+      },
+      {
+        name: 'operation-management_article-category',
+        path: '/operation-management/article-category',
+        component: 'view.operation-management_article-category',
+        meta: {
+          title: 'operation-management_article-category',
+          i18nKey: 'route.operation-management_article-category',
+          permission: 'article.category.read',
+          icon: 'carbon:category'
+        }
+      },
+      {
+        name: 'operation-management_article-edit',
+        path: '/operation-management/article-edit',
+        component: 'view.operation-management_article-edit',
+        meta: {
+          title: 'operation-management_article-edit',
+          i18nKey: 'route.operation-management_article-edit',
+          permission: 'article.edit',
+          hideInMenu: true,
+          activeMenu: 'operation-management_article'
+        }
+      },
       {
         name: 'operation-management_asset',
         path: '/operation-management/asset',
@@ -93,7 +125,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'operation-management_asset',
           i18nKey: 'route.operation-management_asset',
-          order: 1,
           icon: 'carbon:folders'
         }
       }
@@ -106,8 +137,7 @@ export const generatedRoutes: GeneratedRoute[] = [
     meta: {
       title: 'system-management',
       i18nKey: 'route.system-management',
-      icon: 'carbon:settings',
-      order: 3
+      icon: 'carbon:settings'
     },
     children: [
       {
@@ -117,7 +147,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_admin',
           i18nKey: 'route.system-management_admin',
-          order: 2,
           icon: 'carbon:id-management'
         }
       },
@@ -128,7 +157,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_audit',
           i18nKey: 'route.system-management_audit',
-          order: 6,
           icon: 'carbon:book'
         }
       },
@@ -139,7 +167,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_menu',
           i18nKey: 'route.system-management_menu',
-          order: 4,
           icon: 'carbon:menu'
         }
       },
@@ -150,7 +177,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_permission',
           i18nKey: 'route.system-management_permission',
-          order: 5,
           icon: 'carbon:ibm-cloud-essential-security-and-observability-services'
         }
       },
@@ -161,7 +187,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_role',
           i18nKey: 'route.system-management_role',
-          order: 3,
           icon: 'carbon:ibm-cloud-app-id'
         }
       },
@@ -172,7 +197,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_user',
           i18nKey: 'route.system-management_user',
-          order: 1,
           icon: 'carbon:user'
         }
       }

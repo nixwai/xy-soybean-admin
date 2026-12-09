@@ -13,7 +13,7 @@
 
 ## Requirements
 
-- Node.js 20.19 or later
+- Node.js 22.18.0+ (22.x), 24.11.0+ (24.x), or 26.0.0+
 - pnpm 10.5 or later
 
 ## Install and Run

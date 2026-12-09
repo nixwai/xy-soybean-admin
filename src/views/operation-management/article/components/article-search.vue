@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { NButton, NDatePicker, NForm, NFormItem, NGi, NGrid, NInput, NSelect, NSpace } from 'naive-ui';
+import type { SelectOption } from 'naive-ui';
+import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/typings';
+import { ARTICLE_STATUS_OPTIONS, ARTICLE_TEXT_MAX_LENGTH, ARTICLE_TITLE_FILTER_MAX_LENGTH } from '../../config/article';
+
+const props = defineProps<{ options: SelectOption[]; categoriesLoading: boolean; loading: boolean }>();
+const query = defineModel<ArticleBasicSearchModel | ArticleListSearchModel>({ required: true });
+const emit = defineEmits<{ search: []; reset: []; refresh: [] }>();
+const advanced = computed(() => ('isOnline' in query.value ? query.value : null));
+</script>
+
+<template>
+  <NForm :model="query" label-placement="left" :show-feedback="false" @submit.prevent="emit('search')">
+    <NGrid :x-gap="16" :y-gap="12" :cols="24">
+      <NGi :span="8">
+        <NFormItem label="文章标题">
+          <NInput
+            v-model:value="query.title"
+            :input-props="{ 'aria-label': '文章标题' }"
+            :maxlength="ARTICLE_TITLE_FILTER_MAX_LENGTH"
+            clearable
+            placeholder="搜索文章标题"
+          />
+        </NFormItem>
+      </NGi>
+      <NGi :span="8">
+        <NFormItem label="分类">
+          <NSelect
+            v-model:value="query.categoryId"
+            :options="props.options"
+            :loading="props.categoriesLoading"
+            :input-props="{ 'aria-label': '分类' }"
+            filterable
+            clearable
+            placeholder="全部分类"
+          />
+        </NFormItem>
+      </NGi>
+      <template v-if="advanced">
+        <NGi :span="8">
+          <NFormItem label="上下架状态">
+            <NSelect
+              v-model:value="advanced.isOnline"
+              :options="ARTICLE_STATUS_OPTIONS"
+              :input-props="{ 'aria-label': '上下架状态' }"
+              clearable
+              placeholder="全部状态"
+            />
+          </NFormItem>
+        </NGi>
+        <NGi :span="7">
+          <NFormItem label="创建人">
+            <NInput
+              v-model:value="advanced.createdByName"
+              :input-props="{ 'aria-label': '创建人' }"
+              :maxlength="ARTICLE_TEXT_MAX_LENGTH"
+              clearable
+              placeholder="搜索创建人"
+            />
+          </NFormItem>
+        </NGi>
+        <NGi :span="7">
+          <NFormItem label="发布人">
+            <NInput
+              v-model:value="advanced.publishedByName"
+              :input-props="{ 'aria-label': '发布人' }"
+              :maxlength="ARTICLE_TEXT_MAX_LENGTH"
+              clearable
+              placeholder="搜索发布人"
+            />
+          </NFormItem>
+        </NGi>
+        <NGi :span="10">
+          <NFormItem label="发布时间">
+            <NDatePicker
+              v-model:value="advanced.publishedRange"
+              type="daterange"
+              clearable
+              class="w-full"
+              start-placeholder="发布开始日期"
+              end-placeholder="发布结束日期"
+            />
+          </NFormItem>
+        </NGi>
+      </template>
+      <NGi :span="advanced ? 24 : 8">
+        <NSpace justify="end">
+          <NButton type="primary" attr-type="submit" :loading="props.loading">查询</NButton>
+          <NButton :disabled="props.loading" @click="emit('reset')">重置</NButton>
+          <NButton :disabled="props.loading" @click="emit('refresh')">刷新</NButton>
+        </NSpace>
+      </NGi>
+    </NGrid>
+  </NForm>
+</template>

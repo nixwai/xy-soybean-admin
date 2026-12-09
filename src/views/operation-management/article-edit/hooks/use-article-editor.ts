@@ -1,0 +1,70 @@
+import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue';
+import type { ClassicEditor } from 'ckeditor5';
+import { createArticleEditorConfig } from '../config/article-editor';
+import { useArticleDraftStore } from '../store/article-draft-store';
+import { useArticleEditorImages } from './use-article-editor-images';
+
+/** 维护正文编辑器实例及当前上传会话，不让旧实例修改新草稿。 */
+export function useArticleEditor(initialHtml: () => string) {
+  const store = useArticleDraftStore();
+  const session = store.session;
+  const errorText = ref<string | null>(null);
+  const failed = ref(false);
+  const editorKey = ref(0);
+  const editor = shallowRef<ClassicEditor | null>(null);
+  const initialData = ref(initialHtml());
+  let active = true;
+  const isCurrent = () => active && store.session === session;
+  const config = createArticleEditorConfig([
+    useArticleEditorImages({
+      beginUpload: () => {
+        if (!isCurrent()) return () => {};
+        errorText.value = null;
+        return store.beginUpload();
+      },
+      rememberImage: url => {
+        if (isCurrent()) store.rememberImage(url, session);
+      },
+      isStoredImage: url => isCurrent() && store.uploadedImages.has(url),
+      reportError: message => {
+        if (isCurrent()) errorText.value = message;
+      }
+    })
+  ]);
+
+  function bindEditor(instance: ClassicEditor) {
+    if (!isCurrent()) return;
+    editor.value = instance;
+    failed.value = false;
+    instance.editing.view.change(writer => {
+      const root = instance.editing.view.document.getRoot();
+      if (root) writer.setAttribute('aria-label', '文章正文', root);
+    });
+    instance.model.document.on('change:data', () => {
+      if (isCurrent() && editor.value === instance) store.setForm({ bodyHtml: instance.getData() });
+    });
+  }
+
+  function reportFailure() {
+    if (!isCurrent()) return;
+    editor.value = null;
+    failed.value = true;
+    errorText.value = '正文编辑器暂时无法使用，请重新打开编辑器。';
+  }
+
+  function restart() {
+    if (!isCurrent()) return;
+    editor.value = null;
+    initialData.value = initialHtml();
+    errorText.value = null;
+    failed.value = false;
+    editorKey.value += 1;
+  }
+
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      active = false;
+      editor.value = null;
+    });
+  return { config, errorText, failed, editorKey, initialData, bindEditor, reportFailure, restart };
+}

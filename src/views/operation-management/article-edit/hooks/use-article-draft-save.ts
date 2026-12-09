@@ -1,0 +1,76 @@
+import { fetchArticleDraftSave } from '@/service/api';
+import type { ArticleSaveSource } from '@/views/operation-management/article-edit/typings';
+import { isArticleDraft } from '../utils/article-draft';
+import { getArticleRequestError } from '../utils/article-error';
+import { useArticleDraftStore } from '../store/article-draft-store';
+
+interface SaveOptions {
+  canEdit: () => boolean;
+  invalidReason: () => string | null;
+}
+
+const saveFailedText = '保存草稿失败，本页修改仍然保留，请重试。';
+
+/** 串行保存全表单，并只确认该次请求对应的内容快照。 */
+export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
+  const store = useArticleDraftStore();
+  let active: { session: number; result: Promise<boolean> } | null = null;
+
+  function canSave(source: ArticleSaveSource) {
+    if (!store.draft || !canEdit() || store.hasPendingUpload || store.saveIssue?.kind === 'conflict') return false;
+    if (store.isFormLocked && source !== 'publish') return false;
+    return source !== 'auto' || !store.saveIssue;
+  }
+
+  async function perform(payload: Api.Article.DraftSaveRequest, session: number) {
+    try {
+      const { data, error } = await fetchArticleDraftSave(payload);
+      if (store.session !== session) return false;
+      if (!error && data && isArticleDraft(data, payload.id) && data.revision > payload.revision) {
+        store.markSaved(payload, data);
+        return true;
+      }
+      const { code, isPermission, message } = getArticleRequestError(error);
+      if (code === 40902) store.markConflict();
+      else store.setSaveIssue({ kind: isPermission ? 'permission' : 'failure', message: message ?? saveFailedText });
+    } catch {
+      if (store.session === session) store.setSaveIssue({ kind: 'failure', message: saveFailedText });
+    }
+    return false;
+  }
+
+  async function save(source: ArticleSaveSource): Promise<boolean> {
+    const { session } = store;
+    if (!canSave(source)) return false;
+    while (true) {
+      const pending = active;
+      if (pending?.session !== session) break;
+      if (source === 'auto' || !(await pending.result)) return false;
+      if (store.session !== session || !canSave(source)) return false;
+    }
+
+    const issue = invalidReason();
+    if (issue) return false;
+    if (!store.isDirty) return true;
+    const payload = store.snapshot();
+    if (!payload) return false;
+
+    store.setSaving(true);
+    const result = perform(payload, session).finally(() => {
+      if (store.session === session) store.setSaving(false);
+      if (active?.session === session) active = null;
+    });
+    active = { session, result };
+    return result;
+  }
+
+  async function waitForSave() {
+    while (true) {
+      const pending = active;
+      if (pending?.session !== store.session) return;
+      await pending.result;
+    }
+  }
+
+  return { save, waitForSave };
+}
