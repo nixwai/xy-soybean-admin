@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import { NButton, NUpload } from 'naive-ui';
 import type { UploadFileInfo } from 'naive-ui';
 import { filterAssetImageFiles } from '../utils/asset-image';
@@ -17,7 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const { upload, uploading } = useAssetImageUpload();
-const filePickerRef = ref<InstanceType<typeof NUpload> | null>(null);
+const nUploadRef = useTemplateRef('nUploadRef');
 const dragging = ref(false);
 
 /** 校验并上传当前文件夹下的图片。 */
@@ -31,7 +31,7 @@ async function handleFiles(files: readonly File[]) {
   if (!imageFiles.length) return;
 
   const result = await upload(props.folderId, imageFiles);
-  filePickerRef.value?.clear();
+  nUploadRef.value?.clear();
   if (!result) return;
 
   if (result.failed.length) {
@@ -83,7 +83,7 @@ function handleDragLeave() {
     </div>
     <NUpload
       v-if="canUpload"
-      ref="filePickerRef"
+      ref="nUploadRef"
       accept="image/jpeg,image/png,image/webp,image/gif"
       multiple
       :default-upload="false"

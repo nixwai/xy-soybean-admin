@@ -10,8 +10,8 @@ const emit = defineEmits<{ search: []; reset: [] }>();
 
 <template>
   <NForm :model="query" label-placement="left" :show-feedback="false" @submit.prevent="emit('search')">
-    <NGrid :x-gap="16" :y-gap="12" :cols="24">
-      <NGi :span="6">
+    <NGrid :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
+      <NGi span="24 s:12 m:6">
         <NFormItem label="分类名称" :label-props="{ for: 'category-filter-name' }">
           <NInput
             v-model:value="query.name"
@@ -22,7 +22,7 @@ const emit = defineEmits<{ search: []; reset: [] }>();
           />
         </NFormItem>
       </NGi>
-      <NGi :span="6">
+      <NGi span="24 s:12 m:6">
         <NFormItem label="创建人" :label-props="{ for: 'category-filter-creator' }">
           <NInput
             v-model:value="query.createdByName"
@@ -33,7 +33,7 @@ const emit = defineEmits<{ search: []; reset: [] }>();
           />
         </NFormItem>
       </NGi>
-      <NGi :span="8">
+      <NGi span="24 s:12 m:6">
         <NFormItem label="创建时间">
           <NDatePicker
             v-model:value="query.createdRange"
@@ -45,11 +45,13 @@ const emit = defineEmits<{ search: []; reset: [] }>();
           />
         </NFormItem>
       </NGi>
-      <NGi :span="4">
-        <NSpace justify="end">
-          <NButton type="primary" attr-type="submit" :loading="loading">查询</NButton>
-          <NButton :disabled="loading" @click="emit('reset')">重置</NButton>
-        </NSpace>
+      <NGi span="24">
+        <NFormItem>
+          <NSpace justify="start" class="w-full">
+            <NButton type="primary" attr-type="submit" :loading="loading">查询</NButton>
+            <NButton :disabled="loading" @click="emit('reset')">重置</NButton>
+          </NSpace>
+        </NFormItem>
       </NGi>
     </NGrid>
   </NForm>

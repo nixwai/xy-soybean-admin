@@ -14,7 +14,7 @@ import CategorySearch from './components/category-search.vue';
 
 const { hasAuth } = useAuth();
 const canCreate = computed(() => hasAuth(PERMISSION_CODE.ARTICLE_CATEGORY_CREATE));
-const editor = useTemplateRef('categoryEditor');
+const categoryEditModalRef = useTemplateRef('categoryEditModalRef');
 const query = ref(createArticleCategorySearch());
 const { items, loading, errorText, pagination, load, search } = useArticlePage(
   fetchArticleCategoryList,
@@ -27,7 +27,7 @@ const columns = computed(() =>
     canUpdate: hasAuth(PERMISSION_CODE.ARTICLE_CATEGORY_UPDATE),
     canDelete: hasAuth(PERMISSION_CODE.ARTICLE_CATEGORY_DELETE),
     deletingId: deletingId.value,
-    onEdit: row => editor.value?.open(row),
+    onEdit: row => categoryEditModalRef.value?.open(row),
     onDelete: deleteCategory
   })
 );
@@ -53,7 +53,7 @@ onMounted(load);
       <template #header-extra>
         <NSpace>
           <NButton size="small" :loading="loading" @click="load">刷新</NButton>
-          <NButton v-if="canCreate" size="small" type="primary" @click="editor?.open()">新建分类</NButton>
+          <NButton v-if="canCreate" size="small" type="primary" @click="categoryEditModalRef?.open()">新建分类</NButton>
         </NSpace>
       </template>
       <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
@@ -68,6 +68,6 @@ onMounted(load);
         :scroll-x="920"
       />
     </NCard>
-    <CategoryEditModal ref="categoryEditor" @saved="load" />
+    <CategoryEditModal ref="categoryEditModalRef" @saved="load" />
   </NSpace>
 </template>

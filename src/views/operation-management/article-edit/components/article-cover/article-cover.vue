@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { NText } from 'naive-ui';
 import { isArticleImageUrl } from '../../utils/article-image-url';
 import { useArticleDraftStore } from '../../store/article-draft-store';
@@ -7,7 +7,7 @@ import { useArticleCoverUpload } from '../../hooks/use-article-cover-upload';
 
 const props = defineProps<{ disabled: boolean }>();
 const store = useArticleDraftStore();
-const input = ref<HTMLInputElement | null>(null);
+const inputRef = useTemplateRef<HTMLInputElement>('inputRef');
 const dragging = ref(false);
 const { uploading, errorText, disabled, uploadFiles } = useArticleCoverUpload(() => props.disabled);
 const cover = computed(() => (isArticleImageUrl(store.form.coverUrl) ? store.form.coverUrl : null));
@@ -34,7 +34,7 @@ function handleDrop(event: DragEvent) {
       </div>
       <div class="min-w-0 flex-1">
         <input
-          ref="input"
+          ref="inputRef"
           type="file"
           accept="image/jpeg,image/png"
           hidden
@@ -53,7 +53,7 @@ function handleDrop(event: DragEvent) {
           @dragover.prevent="dragging = !disabled"
           @dragleave="dragging = false"
           @drop.prevent.stop="handleDrop"
-          @click="input?.click()"
+          @click="inputRef?.click()"
         >
           {{ uploading ? '正在上传封面…' : cover ? '点击或拖入新封面' : '点击上传或将图片拖到此处' }}
         </NButton>

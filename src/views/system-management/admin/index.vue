@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import type { PaginationProps } from 'naive-ui';
 import { useAuthStore } from '@/store/modules/auth';
@@ -20,20 +20,20 @@ const { loading, items, total, page, pageSize, query, load, search, reset, chang
 const { roleLoading, roles, roleNameMap, loadRoles } = useRoleOptions();
 const { pendingId, toggle: toggleStatus } = useAdminStatus({ onSuccess: load });
 
-const formModalRef = ref<InstanceType<typeof AdminFormModal> | null>(null);
-const roleModalRef = ref<InstanceType<typeof AdminRoleModal> | null>(null);
-const passwordModalRef = ref<InstanceType<typeof AdminPasswordModal> | null>(null);
-const deleteModalRef = ref<InstanceType<typeof AdminDeleteModal> | null>(null);
+const adminFormModalRef = useTemplateRef('adminFormModalRef');
+const adminRoleModalRef = useTemplateRef('adminRoleModalRef');
+const adminPasswordModalRef = useTemplateRef('adminPasswordModalRef');
+const adminDeleteModalRef = useTemplateRef('adminDeleteModalRef');
 
 const columns = computed(() =>
   createAdminColumns({
     roleNameMap,
     currentAdminId: authStore.userInfo.userId,
     pendingStatusId: pendingId,
-    onEdit: row => formModalRef.value?.openEdit(row),
-    onRoleAssign: row => roleModalRef.value?.open(row),
-    onPassword: row => passwordModalRef.value?.open(row),
-    onDelete: row => deleteModalRef.value?.open(row),
+    onEdit: row => adminFormModalRef.value?.openEdit(row),
+    onRoleAssign: row => adminRoleModalRef.value?.open(row),
+    onPassword: row => adminPasswordModalRef.value?.open(row),
+    onDelete: row => adminDeleteModalRef.value?.open(row),
     onToggleStatus: toggleStatus
   })
 );
@@ -67,7 +67,7 @@ onMounted(refresh);
       <template #header-extra>
         <NSpace :size="8">
           <NButton size="small" :loading="loading" @click="refresh">刷新</NButton>
-          <NButton size="small" type="primary" @click="formModalRef?.openCreate()">新增管理员</NButton>
+          <NButton size="small" type="primary" @click="adminFormModalRef?.openCreate()">新增管理员</NButton>
         </NSpace>
       </template>
       <NDataTable
@@ -80,10 +80,10 @@ onMounted(refresh);
         :scroll-x="1180"
         :row-key="row => row.id"
       />
-      <AdminFormModal ref="formModalRef" @success="load" />
-      <AdminRoleModal ref="roleModalRef" :roles="roles" :roles-loading="roleLoading" @success="load" />
-      <AdminPasswordModal ref="passwordModalRef" @success="load" />
-      <AdminDeleteModal ref="deleteModalRef" @success="load" />
+      <AdminFormModal ref="adminFormModalRef" @success="load" />
+      <AdminRoleModal ref="adminRoleModalRef" :roles="roles" :roles-loading="roleLoading" @success="load" />
+      <AdminPasswordModal ref="adminPasswordModalRef" @success="load" />
+      <AdminDeleteModal ref="adminDeleteModalRef" @success="load" />
     </NCard>
   </NSpace>
 </template>

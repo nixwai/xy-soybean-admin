@@ -30,7 +30,7 @@ const router = useRouter();
 const { hasAuth } = useAuth();
 const canEdit = computed(() => hasAuth(PERMISSION_CODE.ARTICLE_EDIT) && hasAuth(PERMISSION_CODE.ARTICLE_READ));
 const canPublish = computed(() => canEdit.value && hasAuth(PERMISSION_CODE.ARTICLE_PUBLISH));
-const publishDialog = useTemplateRef('publishDialog');
+const articlePublishDialogRef = useTemplateRef('articlePublishDialogRef');
 const navigationIssue = ref<string | null>(null);
 const body = computed(() => analyzeArticleHtml(store.form.bodyHtml, store.uploadedImages));
 const draftIssue = computed(() => getDraftValidationIssue(store.form, body.value));
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
             fieldsDisabled || store.hasPendingUpload || store.saveIssue?.kind === 'conflict' || Boolean(draftIssue)
           "
           :loading="publishing"
-          @click="publishDialog?.open()"
+          @click="articlePublishDialogRef?.open()"
         >
           发布文章
         </NButton>
@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
 
     <ArticlePublishDialog
       :key="store.session"
-      ref="publishDialog"
+      ref="articlePublishDialogRef"
       :issue="publishIssue"
       :disabled="!canPublish || fieldsDisabled || store.hasPendingUpload"
       @confirm="confirmPublish"

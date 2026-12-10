@@ -13,8 +13,8 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
 
 <template>
   <NForm :model="query" label-placement="left" :show-feedback="false" @submit.prevent="emit('search')">
-    <NGrid :x-gap="16" :y-gap="12" :cols="24">
-      <NGi :span="8">
+    <NGrid :x-gap="12" :y-gap="12" responsive="screen" item-responsive>
+      <NGi span="24 s:12 m:6">
         <NFormItem label="文章标题">
           <NInput
             v-model:value="query.title"
@@ -25,7 +25,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
           />
         </NFormItem>
       </NGi>
-      <NGi :span="8">
+      <NGi span="24 s:12 m:6">
         <NFormItem label="分类">
           <NSelect
             v-model:value="query.categoryId"
@@ -39,7 +39,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
         </NFormItem>
       </NGi>
       <template v-if="advanced">
-        <NGi :span="8">
+        <NGi span="24 s:12 m:6">
           <NFormItem label="上下架状态">
             <NSelect
               v-model:value="advanced.isOnline"
@@ -50,7 +50,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
             />
           </NFormItem>
         </NGi>
-        <NGi :span="7">
+        <NGi span="24 s:12 m:6">
           <NFormItem label="创建人">
             <NInput
               v-model:value="advanced.createdByName"
@@ -61,7 +61,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
             />
           </NFormItem>
         </NGi>
-        <NGi :span="7">
+        <NGi span="24 s:12 m:6">
           <NFormItem label="发布人">
             <NInput
               v-model:value="advanced.publishedByName"
@@ -72,7 +72,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
             />
           </NFormItem>
         </NGi>
-        <NGi :span="10">
+        <NGi span="24 s:12 m:6">
           <NFormItem label="发布时间">
             <NDatePicker
               v-model:value="advanced.publishedRange"
@@ -85,12 +85,14 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
           </NFormItem>
         </NGi>
       </template>
-      <NGi :span="advanced ? 24 : 8">
-        <NSpace justify="end">
-          <NButton type="primary" attr-type="submit" :loading="props.loading">查询</NButton>
-          <NButton :disabled="props.loading" @click="emit('reset')">重置</NButton>
-          <NButton :disabled="props.loading" @click="emit('refresh')">刷新</NButton>
-        </NSpace>
+      <NGi span="24">
+        <NFormItem>
+          <NSpace justify="start" class="w-full">
+            <NButton type="primary" attr-type="submit" :loading="props.loading">查询</NButton>
+            <NButton :disabled="props.loading" @click="emit('reset')">重置</NButton>
+            <NButton :disabled="props.loading" @click="emit('refresh')">刷新</NButton>
+          </NSpace>
+        </NFormItem>
       </NGi>
     </NGrid>
   </NForm>

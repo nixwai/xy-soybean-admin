@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue';
 import { NCard, NEmpty } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuthStore } from '@/store/modules/auth';
@@ -23,8 +23,8 @@ const authStore = useAuthStore();
 const assetContext = useAssetContextStore();
 const imageStore = useAssetImageStore();
 const { canRead, getImageActions } = useAssetImageAccess();
-const renameModal = ref<InstanceType<typeof AssetImageRenameModal> | null>(null);
-const moveModal = ref<InstanceType<typeof AssetImageMoveModal> | null>(null);
+const assetImageRenameModalRef = useTemplateRef('assetImageRenameModalRef');
+const assetImageMoveModalRef = useTemplateRef('assetImageMoveModalRef');
 let panelActive = true;
 const { open: openDelete, close: closeDelete } = useAssetImageDelete(id => {
   if (panelActive) imageStore.refreshAfterRemoval(id);
@@ -54,10 +54,10 @@ async function handleImageAction(action: AssetImageAction, item: ApiManagement.A
   if (!getImageActions(item).some(option => option.key === action)) return;
   switch (action) {
     case 'rename':
-      renameModal.value?.open(item);
+      assetImageRenameModalRef.value?.open(item);
       break;
     case 'move':
-      moveModal.value?.open(item);
+      assetImageMoveModalRef.value?.open(item);
       break;
     case 'delete':
       openDelete(item);
@@ -78,8 +78,8 @@ async function handleImageAction(action: AssetImageAction, item: ApiManagement.A
 watch([() => selectedNode.value?.key, scopeAll], () => imageStore.clearSelection());
 
 watch([() => selectedNode.value?.key, scopeAll, () => imageStore.keyword, canRead], () => {
-  renameModal.value?.close();
-  moveModal.value?.close();
+  assetImageRenameModalRef.value?.close();
+  assetImageMoveModalRef.value?.close();
   closeDelete();
 });
 </script>
@@ -109,8 +109,8 @@ watch([() => selectedNode.value?.key, scopeAll, () => imageStore.keyword, canRea
         <AssetImageList @action="handleImageAction" />
       </div>
       <AssetImageDetail @action="handleImageAction" />
-      <AssetImageRenameModal ref="renameModal" @success="imageStore.refresh()" />
-      <AssetImageMoveModal ref="moveModal" @success="imageStore.refreshAfterRemoval" />
+      <AssetImageRenameModal ref="assetImageRenameModalRef" @success="imageStore.refresh()" />
+      <AssetImageMoveModal ref="assetImageMoveModalRef" @success="imageStore.refreshAfterRemoval" />
     </div>
   </NCard>
 </template>

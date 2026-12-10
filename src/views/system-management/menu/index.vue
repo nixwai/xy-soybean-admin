@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { createMenuColumns } from './utils/menu-columns';
 import { buildMenuTree } from './utils/menu-tree';
@@ -11,7 +11,7 @@ import MenuSearchForm from './components/menu-search-form.vue';
 const { loading, filteredItems, query, load, search, reset } = useMenuQuery();
 const expandedRowKeys = ref<string[]>([]);
 const { pendingId, toggle: toggleStatus } = useMenuStatus({ onSuccess: load });
-const formModalRef = ref<InstanceType<typeof MenuFormModal> | null>(null);
+const menuFormModalRef = useTemplateRef('menuFormModalRef');
 
 const menuTree = computed(() => buildMenuTree(filteredItems.value));
 function expandFilteredRows() {
@@ -31,7 +31,7 @@ function handleReset() {
 const columns = computed(() =>
   createMenuColumns({
     pendingStatusId: pendingId,
-    onEdit: row => formModalRef.value?.openEdit(row),
+    onEdit: row => menuFormModalRef.value?.openEdit(row),
     onToggleStatus: toggleStatus
   })
 );
@@ -66,7 +66,7 @@ onMounted(refresh);
         :scroll-x="1450"
         :row-key="row => row.menuKey"
       />
-      <MenuFormModal ref="formModalRef" @success="load" />
+      <MenuFormModal ref="menuFormModalRef" @success="load" />
     </NCard>
   </NSpace>
 </template>

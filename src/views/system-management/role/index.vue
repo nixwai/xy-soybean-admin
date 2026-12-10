@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import type { PaginationProps } from 'naive-ui';
 import { PAGE_SIZE_OPTIONS } from '../config/constants';
@@ -17,18 +17,18 @@ const { loading, items, total, page, pageSize, query, load, search, reset, chang
 const { permissionLoading, permissionGroups, loadPermissionCatalog } = usePermissionCatalog();
 const { pendingId, toggle: toggleStatus } = useRoleStatus({ onSuccess: load });
 const { remove: deleteRole } = useRoleDelete({ onSuccess: load });
-const formModalRef = ref<InstanceType<typeof RoleFormModal> | null>(null);
-const permissionModalRef = ref<InstanceType<typeof RolePermissionModal> | null>(null);
+const roleFormModalRef = useTemplateRef('roleFormModalRef');
+const rolePermissionModalRef = useTemplateRef('rolePermissionModalRef');
 
 /** 打开权限分配弹窗，并以当前可分配权限目录作为调整范围。 */
 function handlePermissionAssign(row: ApiManagement.Role) {
-  permissionModalRef.value?.open(row);
+  rolePermissionModalRef.value?.open(row);
 }
 
 const columns = computed(() =>
   createRoleColumns({
     pendingStatusId: pendingId,
-    onEdit: row => formModalRef.value?.openEdit(row),
+    onEdit: row => roleFormModalRef.value?.openEdit(row),
     onPermissionAssign: handlePermissionAssign,
     onDelete: deleteRole,
     onToggleStatus: toggleStatus
@@ -64,7 +64,7 @@ onMounted(refresh);
       <template #header-extra>
         <NSpace :size="8">
           <NButton size="small" :loading="loading" @click="refresh">刷新</NButton>
-          <NButton size="small" type="primary" @click="formModalRef?.openCreate()">新增角色</NButton>
+          <NButton size="small" type="primary" @click="roleFormModalRef?.openCreate()">新增角色</NButton>
         </NSpace>
       </template>
       <NDataTable
@@ -77,9 +77,9 @@ onMounted(refresh);
         :scroll-x="1120"
         :row-key="row => row.id"
       />
-      <RoleFormModal ref="formModalRef" @success="load" />
+      <RoleFormModal ref="roleFormModalRef" @success="load" />
       <RolePermissionModal
-        ref="permissionModalRef"
+        ref="rolePermissionModalRef"
         :groups="permissionGroups"
         :loading="permissionLoading"
         @success="load"
