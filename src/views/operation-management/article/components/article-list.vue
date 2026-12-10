@@ -20,7 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   edit: [articleId: string];
   history: [article: Api.Article.ArticleSummary];
-  refreshOptions: [];
 }>();
 
 const query = ref(createArticleSearch());
@@ -50,11 +49,6 @@ function handleReset() {
   return handleSearch();
 }
 
-function handleRefresh() {
-  emit('refreshOptions');
-  return load();
-}
-
 onMounted(load);
 </script>
 
@@ -67,7 +61,6 @@ onMounted(load);
       :loading="loading"
       @search="handleSearch"
       @reset="handleReset"
-      @refresh="handleRefresh"
     />
     <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
     <NDataTable

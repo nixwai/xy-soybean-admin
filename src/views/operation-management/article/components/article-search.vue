@@ -7,7 +7,7 @@ import { ARTICLE_STATUS_OPTIONS, ARTICLE_TEXT_MAX_LENGTH, ARTICLE_TITLE_FILTER_M
 
 const props = defineProps<{ options: SelectOption[]; categoriesLoading: boolean; loading: boolean }>();
 const query = defineModel<ArticleBasicSearchModel | ArticleListSearchModel>({ required: true });
-const emit = defineEmits<{ search: []; reset: []; refresh: [] }>();
+const emit = defineEmits<{ search: []; reset: [] }>();
 const advanced = computed(() => ('isOnline' in query.value ? query.value : null));
 </script>
 
@@ -90,7 +90,6 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
           <NSpace justify="start" class="w-full">
             <NButton type="primary" attr-type="submit" :loading="props.loading">查询</NButton>
             <NButton :disabled="props.loading" @click="emit('reset')">重置</NButton>
-            <NButton :disabled="props.loading" @click="emit('refresh')">刷新</NButton>
           </NSpace>
         </NFormItem>
       </NGi>

@@ -21,3 +21,6 @@ export interface ArticleCategorySearchModel {
   createdByName: string;
   createdRange: ArticleDateRange;
 }
+
+/** 文章管理页的视图页签。 */
+export type ArticleViewTab = 'articles' | 'drafts';

@@ -11,7 +11,7 @@ import { useArticleDraftDelete } from '../hooks/use-article-draft-delete';
 import ArticleSearch from './article-search.vue';
 
 const props = defineProps<{ categoryOptions: SelectOption[]; categoriesLoading: boolean; entryPending: boolean }>();
-const emit = defineEmits<{ resume: [id: string]; refreshOptions: [] }>();
+const emit = defineEmits<{ resume: [id: string] }>();
 
 const query = ref(createArticleDraftSearch());
 const { items, loading, errorText, pagination, load, search } = useArticlePage(
@@ -37,11 +37,6 @@ function handleReset() {
   return handleSearch();
 }
 
-function handleRefresh() {
-  emit('refreshOptions');
-  return load();
-}
-
 onMounted(load);
 </script>
 
@@ -54,7 +49,6 @@ onMounted(load);
       :loading="loading"
       @search="handleSearch"
       @reset="handleReset"
-      @refresh="handleRefresh"
     />
     <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
     <NDataTable

@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
-import { NButton, NButtonGroup, NCard, NSpace } from 'naive-ui';
+import { NButton, NCard, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuth } from '@/hooks/business/auth';
+import type { ArticleViewTab } from '@/views/operation-management/typings';
 import { useArticleCategoryOptions } from './hooks/use-article-category-options';
 import { useArticleDraftEntry } from './hooks/use-article-draft-entry';
 import ArticleDraftReplacementDialog from './components/article-draft-replacement-dialog.vue';
 import ArticleDrafts from './components/article-drafts.vue';
 import ArticleHistoryDrawer from './components/article-history-drawer.vue';
 import ArticleList from './components/article-list.vue';
+import ArticleViewTabs from './components/article-view-tabs.vue';
 
 const editorRoute = 'operation-management_article-edit';
 const router = useRouter();
 const { hasAuth } = useAuth();
 const canEdit = computed(() => hasAuth(PERMISSION_CODE.ARTICLE_EDIT) && router.hasRoute(editorRoute));
 const canChangeStatus = computed(() => hasAuth(PERMISSION_CODE.ARTICLE_STATUS));
-const activeTab = ref<'articles' | 'drafts'>('articles');
+const activeTab = ref<ArticleViewTab>('articles');
 // 草稿面板首次被访问后才挂载，避免进入页面就发起草稿列表请求
 const draftsVisited = ref(false);
 const articleHistoryDrawerRef = useTemplateRef('articleHistoryDrawerRef');
@@ -28,8 +30,8 @@ const { create, open, resume, pending, invalidate } = useArticleDraftEntry(
   () => canEdit.value
 );
 
-function selectTab(tab: 'articles' | 'drafts') {
-  activeTab.value = tab;
+/** 切到草稿页签时标记已访问，触发草稿面板挂载。 */
+function handleTabChange(tab: ArticleViewTab) {
   if (tab === 'drafts') draftsVisited.value = true;
 }
 
@@ -46,19 +48,7 @@ onMounted(loadOptions);
         {{ categoriesError }}
         <NButton text class="ml-8px" @click="loadOptions">重试分类</NButton>
       </NAlert>
-      <NButtonGroup>
-        <NButton :type="activeTab === 'articles' ? 'primary' : 'default'" secondary @click="selectTab('articles')">
-          文章列表
-        </NButton>
-        <NButton
-          v-if="canEdit"
-          :type="activeTab === 'drafts' ? 'primary' : 'default'"
-          secondary
-          @click="selectTab('drafts')"
-        >
-          我的草稿
-        </NButton>
-      </NButtonGroup>
+      <ArticleViewTabs v-model="activeTab" :can-edit="canEdit" @change="handleTabChange" />
       <div>
         <div v-show="activeTab === 'articles'">
           <ArticleList
@@ -69,7 +59,6 @@ onMounted(loadOptions);
             :entry-pending="pending"
             @edit="open"
             @history="articleHistoryDrawerRef?.open($event)"
-            @refresh-options="loadOptions"
           />
         </div>
         <div v-if="canEdit" v-show="activeTab === 'drafts'">
@@ -79,7 +68,6 @@ onMounted(loadOptions);
             :categories-loading="categoriesLoading"
             :entry-pending="pending"
             @resume="resume"
-            @refresh-options="loadOptions"
           />
         </div>
       </div>
