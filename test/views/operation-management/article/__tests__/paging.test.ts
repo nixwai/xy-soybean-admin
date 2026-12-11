@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
+import { toCategoryFilters } from '@/views/operation-management/article-category/utils/category-filters';
 import { useArticleVersionList } from '@/views/operation-management/article/hooks/use-article-version-list';
-import {
-  toArticleFilters,
-  toCategoryFilters,
-  toDraftFilters
-} from '@/views/operation-management/utils/article-filters';
+import { toArticleFilters, toDraftFilters } from '@/views/operation-management/article/utils/article-filters';
 
 vi.mock('@/service/api', () => ({ fetchArticleVersionList: vi.fn() }));
 
@@ -43,6 +40,17 @@ describe('文章列表筛选与历史版本', () => {
       createdByName: '张三',
       createdFrom: undefined,
       createdTo: undefined
+    });
+  });
+
+  it('分类筛选的日期区间也使用所选日期的本地全天', () => {
+    const first = new Date(2026, 11, 4, 10).getTime();
+    const last = new Date(2026, 11, 5, 9).getTime();
+    expect(toCategoryFilters({ name: '分类', createdByName: '张三', createdRange: [first, last] })).toEqual({
+      name: '分类',
+      createdByName: '张三',
+      createdFrom: new Date(2026, 11, 4).toISOString(),
+      createdTo: new Date(2026, 11, 5, 23, 59, 59, 999).toISOString()
     });
   });
 

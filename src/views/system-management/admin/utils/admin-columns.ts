@@ -2,7 +2,7 @@ import { h } from 'vue';
 import type { Ref, VNode } from 'vue';
 import { NButton, NSpace, NSwitch, NTag, NTooltip } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { formatDateTime } from '../../utils/datetime';
+import { formatDateTime } from '@/utils/datetime';
 
 interface AdminColumnHandlers {
   /** 角色 ID 到展示名称的映射。 */

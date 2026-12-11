@@ -3,8 +3,8 @@ import { computed, h, shallowRef, watch } from 'vue';
 import { NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
+import { formatDateTime } from '@/utils/datetime';
 import { useAuth } from '@/hooks/business/auth';
-import { formatDateTime } from '@/views/system-management/utils/datetime';
 import { useArticleVersionList } from '../hooks/use-article-version-list';
 
 const article = shallowRef<Api.Article.ArticleSummary | null>(null);

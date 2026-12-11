@@ -2,8 +2,8 @@
 import { ref, useTemplateRef } from 'vue';
 import { NButton, NUpload } from 'naive-ui';
 import type { UploadFileInfo } from 'naive-ui';
-import { filterAssetImageFiles } from '../utils/asset-image';
 import { useAssetImageUpload } from '../hooks/use-asset-image-upload';
+import { filterAssetImageFiles } from './asset-image-upload-files';
 
 defineOptions({ name: 'AssetImageUpload' });
 

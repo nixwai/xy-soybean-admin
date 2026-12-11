@@ -1,12 +1,12 @@
 import { reactive, ref } from 'vue';
-import dayjs from 'dayjs';
+import { getLocalDayRangeBounds } from '@/utils/datetime';
 import { fetchAuditList } from '@/service/api';
 import { AUDIT_PAGE_SIZE, createDefaultAuditQuery } from '../config/constants';
 import type { AuditQueryModel } from '../typings';
 
 /** 将审计日志筛选条件转换为后端游标查询参数。 */
 export function buildAuditListParams(query: AuditQueryModel): Omit<ApiManagement.AuditQuery, 'limit' | 'cursor'> {
-  const [createdFrom, createdTo] = query.createdRange ?? [];
+  const [createdFrom, createdTo] = getLocalDayRangeBounds(query.createdRange);
 
   return {
     actorAdminId: query.actorAdminId,
@@ -14,8 +14,8 @@ export function buildAuditListParams(query: AuditQueryModel): Omit<ApiManagement
     action: query.actionFilter,
     resourceType: query.resourceTypeFilter,
     succeeded: !query.resultFilter ? undefined : query.resultFilter === 'succeeded',
-    createdFrom: !createdFrom ? undefined : dayjs(createdFrom).startOf('day').toISOString(),
-    createdTo: !createdTo ? undefined : dayjs(createdTo).endOf('day').toISOString()
+    createdFrom,
+    createdTo
   };
 }
 

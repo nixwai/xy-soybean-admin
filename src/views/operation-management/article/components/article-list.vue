@@ -6,8 +6,8 @@ import { fetchArticleList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createArticleSearch } from '../../config/article';
-import { toArticleFilters } from '../../utils/article-filters';
 import { createArticleColumns } from '../utils/article-columns';
+import { toArticleFilters } from '../utils/article-filters';
 import { useArticleStatus } from '../hooks/use-article-status';
 import ArticleSearch from './article-search.vue';
 

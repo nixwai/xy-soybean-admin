@@ -1,7 +1,7 @@
 import { h } from 'vue';
 import { NButton, NPopconfirm, NSpace } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { formatDateTime } from '@/views/system-management/utils/datetime';
+import { formatDateTime } from '@/utils/datetime';
 
 type CategoryColumnOptions = {
   canUpdate: boolean;

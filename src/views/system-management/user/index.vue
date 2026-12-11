@@ -5,9 +5,9 @@ import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchUserList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
-import { toUserFilters } from '../utils/list-filters';
 import { createDefaultUserQuery } from './config/constants';
 import { createUserColumns } from './utils/user-columns';
+import { toUserFilters } from './utils/user-filters';
 import { useUserStatus } from './hooks/use-user-status';
 import UserSearchForm from './components/user-search-form.vue';
 

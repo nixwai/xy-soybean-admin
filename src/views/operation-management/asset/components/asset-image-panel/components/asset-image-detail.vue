@@ -3,9 +3,10 @@ import { computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import { NButton, NEmpty, NImage, NSpace } from 'naive-ui';
 import type { AssetImageAction } from '@/views/operation-management/asset/typings';
-import { formatAssetImageDate, formatAssetImageSize, formatAssetImageType } from '../utils/asset-image';
+import { formatAssetImageSize, formatAssetImageType } from '../utils/asset-image';
 import { useAssetImageStore } from '../store/asset-image-store';
 import { useAssetImageAccess } from '../hooks/use-asset-image-access';
+import { formatAssetImageDate } from './asset-image-detail-format';
 
 defineOptions({ name: 'AssetImageDetail' });
 

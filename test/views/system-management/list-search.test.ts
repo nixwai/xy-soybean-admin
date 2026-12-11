@@ -40,6 +40,7 @@ import {
   ADMIN_TYPE_OPTIONS,
   createDefaultAdminQuery
 } from '@/views/system-management/admin/config/constants';
+import { toAdminFilters } from '@/views/system-management/admin/utils/admin-filters';
 import { createDefaultAuditQuery } from '@/views/system-management/audit/config/constants';
 import { useAuditOptions } from '@/views/system-management/audit/hooks/use-audit-options';
 import { buildAuditListParams, useAuditQuery } from '@/views/system-management/audit/hooks/use-audit-query';
@@ -60,8 +61,9 @@ import {
   ROLE_TYPE_OPTIONS,
   createDefaultRoleQuery
 } from '@/views/system-management/role/config/constants';
+import { toRoleFilters } from '@/views/system-management/role/utils/role-filters';
 import { USER_STATUS_OPTIONS, createDefaultUserQuery } from '@/views/system-management/user/config/constants';
-import { toAdminFilters, toRoleFilters, toUserFilters } from '@/views/system-management/utils/list-filters';
+import { toUserFilters } from '@/views/system-management/user/utils/user-filters';
 
 describe('后台列表搜索', () => {
   beforeEach(() => {
@@ -139,6 +141,18 @@ describe('后台列表搜索', () => {
       succeeded: false,
       createdFrom: undefined,
       createdTo: undefined
+    });
+  });
+
+  it('审计日期筛选覆盖本地全天，并保留两端的时间戳 0', () => {
+    const dayStart = new Date(0);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(0);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    expect(buildAuditListParams({ ...createDefaultAuditQuery(), createdRange: [0, 0] })).toMatchObject({
+      createdFrom: dayStart.toISOString(),
+      createdTo: dayEnd.toISOString()
     });
   });
 
