@@ -1,8 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
-import type { FormInst } from 'naive-ui';
 import { useArticleCategoryForm } from '@/views/operation-management/article-category/hooks/use-article-category-form';
-import { useArticleCategoryFormUi } from '@/views/operation-management/article-category/hooks/use-article-category-form-ui';
 import { useArticleDraftDelete } from '@/views/operation-management/article/hooks/use-article-draft-delete';
 import { useArticleStatus } from '@/views/operation-management/article/hooks/use-article-status';
 
@@ -106,30 +105,29 @@ describe('文章管理操作', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('分类弹窗重新打开后，旧表单校验通过也不能提交新目标', async () => {
-    const ui = useArticleCategoryFormUi();
-    const response = Promise.withResolvers<void>();
-    ui.formRef.value = { validate: vi.fn(() => response.promise), restoreValidation: vi.fn() } as unknown as FormInst;
-    ui.prepareForm();
-    const validating = ui.validateForm();
-    ui.prepareForm();
-    response.resolve();
-    expect(await validating).toBe(false);
-    expect(await ui.validateForm()).toBe(true);
-    ui.invalidateForm();
+  it('分类弹窗打开时清理校验提示，校验后再保存', () => {
+    const modal = readFileSync(
+      new URL(
+        '../../../../../src/views/operation-management/article-category/components/category-edit-modal.vue',
+        import.meta.url
+      ),
+      'utf8'
+    );
+    expect(modal).toMatch(/watch\(show,\s*value => \{\s*if \(value\) restoreValidation\(\)/);
+    expect(modal).toMatch(/await formRef\.value\?\.validate\(\);[\s\S]*?await save\(\)/);
   });
 
-  it('分类表单校验期间不启动第二次提交校验', async () => {
-    const ui = useArticleCategoryFormUi();
-    const response = Promise.withResolvers<void>();
-    const validate = vi.fn(() => response.promise);
-    ui.formRef.value = { validate, restoreValidation: vi.fn() } as unknown as FormInst;
-    const first = ui.validateForm();
-    const second = ui.validateForm();
-    response.resolve();
+  it('分类保存请求未完成时不重复提交', async () => {
+    const form = useArticleCategoryForm();
+    form.reset({ id: 'c1', name: '公告', sortOrder: 1 });
+    const response = Promise.withResolvers<{ error: null }>();
+    update.mockReturnValueOnce(response.promise);
+
+    const first = form.save();
+    expect(await form.save()).toBe(false);
+    response.resolve({ error: null });
+
     expect(await first).toBe(true);
-    expect(await second).toBe(false);
-    expect(validate).toHaveBeenCalledOnce();
-    expect(ui.validating.value).toBe(false);
+    expect(update).toHaveBeenCalledOnce();
   });
 });

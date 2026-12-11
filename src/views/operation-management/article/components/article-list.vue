@@ -5,7 +5,7 @@ import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
-import { createArticleSearch } from '../../config/article';
+import { createArticleSearch } from '../config/constants';
 import { createArticleColumns } from '../utils/article-columns';
 import { toArticleFilters } from '../utils/article-filters';
 import { useArticleStatus } from '../hooks/use-article-status';

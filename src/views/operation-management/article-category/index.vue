@@ -5,7 +5,7 @@ import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleCategoryList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
-import { createArticleCategorySearch } from '../config/article';
+import { createArticleCategorySearch } from './config/constants';
 import { createCategoryColumns } from './utils/category-columns';
 import { toCategoryFilters } from './utils/category-filters';
 import { useArticleCategoryDelete } from './hooks/use-article-category-delete';

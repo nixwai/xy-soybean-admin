@@ -1,6 +1,6 @@
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue';
 import { fetchArticleCategoryCreate, fetchArticleCategoryUpdate } from '@/service/api';
-import { ARTICLE_CATEGORY_SORT_RANGE, ARTICLE_TEXT_MAX_LENGTH } from '../../config/article';
+import { ARTICLE_CATEGORY_SORT_RANGE, ARTICLE_CATEGORY_NAME_MAX_LENGTH } from '../config/constants';
 
 type CategoryFormFields = { name: string; sortOrder: number | null };
 type CategoryEditTarget = Pick<Api.Article.Category, 'id' | 'name' | 'sortOrder'>;
@@ -26,11 +26,14 @@ export function useArticleCategoryForm() {
     model.value = row ? { name: row.name, sortOrder: row.sortOrder } : { name: '', sortOrder: 0 };
   }
 
-  async function save() {
-    const name = model.value.name.trim();
-    const { sortOrder } = model.value;
+  /** 仅保存当前打开的表单，避免旧表单校验结束后误提交。 */
+  async function save(form: CategoryFormFields) {
+    if (!active || saving.value || form !== model.value) return false;
+
+    const name = form.name.trim();
+    const { sortOrder } = form;
     const { min, max } = ARTICLE_CATEGORY_SORT_RANGE;
-    if (!active || saving.value || !name || Array.from(name).length > ARTICLE_TEXT_MAX_LENGTH) return false;
+    if (!name || Array.from(name).length > ARTICLE_CATEGORY_NAME_MAX_LENGTH) return false;
     if (sortOrder === null || !Number.isInteger(sortOrder) || sortOrder < min || sortOrder > max) return false;
 
     const current = generation;

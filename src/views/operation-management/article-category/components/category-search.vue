@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { NButton, NDatePicker, NForm, NFormItem, NGi, NGrid, NInput, NSpace } from 'naive-ui';
-import type { ArticleCategorySearchModel } from '@/views/operation-management/typings';
-import { ARTICLE_TEXT_MAX_LENGTH } from '../../config/article';
+import type { ArticleCategorySearchModel } from '@/views/operation-management/article-category/typings';
+import { ARTICLE_CATEGORY_CREATOR_FILTER_MAX_LENGTH, ARTICLE_CATEGORY_NAME_MAX_LENGTH } from '../config/constants';
 
 const { loading } = defineProps<{ loading: boolean }>();
 const query = defineModel<ArticleCategorySearchModel>({ required: true });
@@ -16,7 +16,7 @@ const emit = defineEmits<{ search: []; reset: [] }>();
           <NInput
             v-model:value="query.name"
             :input-props="{ id: 'category-filter-name' }"
-            :maxlength="ARTICLE_TEXT_MAX_LENGTH"
+            :maxlength="ARTICLE_CATEGORY_NAME_MAX_LENGTH"
             clearable
             placeholder="搜索分类"
           />
@@ -27,7 +27,7 @@ const emit = defineEmits<{ search: []; reset: [] }>();
           <NInput
             v-model:value="query.createdByName"
             :input-props="{ id: 'category-filter-creator' }"
-            :maxlength="ARTICLE_TEXT_MAX_LENGTH"
+            :maxlength="ARTICLE_CATEGORY_CREATOR_FILTER_MAX_LENGTH"
             clearable
             placeholder="搜索创建人"
           />

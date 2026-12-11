@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NButton, NDatePicker, NForm, NFormItem, NGi, NGrid, NInput, NSelect, NSpace } from 'naive-ui';
-import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/typings';
-import { ARTICLE_STATUS_OPTIONS, ARTICLE_TEXT_MAX_LENGTH, ARTICLE_TITLE_FILTER_MAX_LENGTH } from '../../config/article';
+import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/article/typings';
+import {
+  ARTICLE_STATUS_OPTIONS,
+  ARTICLE_PUBLISHER_FILTER_MAX_LENGTH,
+  ARTICLE_TITLE_FILTER_MAX_LENGTH
+} from '../config/constants';
 import { useArticleCategoryStore } from '../store/article-category-store';
 
 const props = defineProps<{ loading: boolean }>();
@@ -56,7 +60,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
             <NInput
               v-model:value="advanced.createdByName"
               :input-props="{ 'aria-label': '创建人' }"
-              :maxlength="ARTICLE_TEXT_MAX_LENGTH"
+              :maxlength="ARTICLE_PUBLISHER_FILTER_MAX_LENGTH"
               clearable
               placeholder="搜索创建人"
             />
@@ -67,7 +71,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
             <NInput
               v-model:value="advanced.publishedByName"
               :input-props="{ 'aria-label': '发布人' }"
-              :maxlength="ARTICLE_TEXT_MAX_LENGTH"
+              :maxlength="ARTICLE_PUBLISHER_FILTER_MAX_LENGTH"
               clearable
               placeholder="搜索发布人"
             />

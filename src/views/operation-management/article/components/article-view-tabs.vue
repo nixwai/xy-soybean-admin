@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { NButton, NButtonGroup } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
-import type { ArticleViewTab } from '@/views/operation-management/typings';
+import type { ArticleViewTab } from '@/views/operation-management/article/typings';
 
 const emit = defineEmits<{ change: [tab: ArticleViewTab] }>();
 /** 当前视图页签，由页面入口双向绑定。 */

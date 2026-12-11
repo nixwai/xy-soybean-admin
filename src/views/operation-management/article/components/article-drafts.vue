@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue';
 import { NDataTable, NSpace } from 'naive-ui';
 import { fetchArticleDraftList } from '@/service/api';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
-import { createArticleDraftSearch } from '../../config/article';
+import { createArticleDraftSearch } from '../config/constants';
 import { toDraftFilters } from '../utils/article-filters';
 import { createDraftColumns } from '../utils/draft-columns';
 import { useArticleDraftDelete } from '../hooks/use-article-draft-delete';

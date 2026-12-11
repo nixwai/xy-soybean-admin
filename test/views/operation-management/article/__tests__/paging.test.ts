@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, ref } from 'vue';
+import { createArticleCategorySearch } from '@/views/operation-management/article-category/config/constants';
 import { toCategoryFilters } from '@/views/operation-management/article-category/utils/category-filters';
+import { createArticleDraftSearch, createArticleSearch } from '@/views/operation-management/article/config/constants';
 import { useArticleVersionList } from '@/views/operation-management/article/hooks/use-article-version-list';
 import { toArticleFilters, toDraftFilters } from '@/views/operation-management/article/utils/article-filters';
 
@@ -14,6 +16,19 @@ function response(id: string, total: number, totalPages: number) {
 }
 
 describe('文章列表筛选与历史版本', () => {
+  it('文章、草稿和分类分别维护原有的默认筛选值', () => {
+    expect(createArticleSearch()).toEqual({
+      title: '',
+      categoryId: null,
+      isOnline: null,
+      createdByName: '',
+      publishedByName: '',
+      publishedRange: null
+    });
+    expect(createArticleDraftSearch()).toEqual({ title: '', categoryId: null });
+    expect(createArticleCategorySearch()).toEqual({ name: '', createdByName: '', createdRange: null });
+  });
+
   it('未选择分类时省略查询ID，避免序列化为空字符串导致后端拒绝', () => {
     expect(toDraftFilters({ title: '', categoryId: null })).toEqual({ title: '', categoryId: undefined });
   });

@@ -1,5 +1,5 @@
 import { getLocalDayRangeBounds } from '@/utils/datetime';
-import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/typings';
+import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/article/typings';
 
 /** 将筛选控件的上下架数值转换为可区分未选择和 false 的查询值。 */
 export function toArticleFilters({
