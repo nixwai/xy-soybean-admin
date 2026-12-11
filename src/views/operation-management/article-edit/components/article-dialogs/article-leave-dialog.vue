@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NAlert } from 'naive-ui';
+import { ARTICLE_EDIT_PERMISSIONS } from '../../config/article-permissions';
 
 const props = defineProps<{
   show: boolean;
@@ -34,7 +35,8 @@ const title = computed(() => (props.publishUncertain ? '发布结果尚未确认
         {{ props.publishUncertain ? '仍然离开' : '放弃未保存修改' }}
       </NButton>
       <NButton
-        v-if="!props.publishUncertain"
+        v-show="!props.publishUncertain"
+        v-permission.all="ARTICLE_EDIT_PERMISSIONS"
         type="primary"
         :loading="props.saving"
         :disabled="!props.canSave"

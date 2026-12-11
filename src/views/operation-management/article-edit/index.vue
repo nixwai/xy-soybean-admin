@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NSpin } from 'naive-ui';
-import { PERMISSION_CODE } from '@/constants/permission';
-import { useAppStore } from '@/store/modules/app';
 import { useAuth } from '@/hooks/business/auth';
+import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from './config/article-permissions';
 import { getArticleDraftId } from './utils/article-draft';
 import { analyzeArticleHtml } from './utils/article-html';
 import { getDraftValidationIssue, getPublishValidationIssue } from './utils/article-validation';
@@ -13,6 +12,7 @@ import { useArticleAutosave } from './hooks/use-article-autosave';
 import { useArticleDraftLoad } from './hooks/use-article-draft-load';
 import { useArticleDraftSave } from './hooks/use-article-draft-save';
 import { useArticleLeave } from './hooks/use-article-leave';
+import { useArticleLeaveGuard } from './hooks/use-article-leave-guard';
 import { useArticlePublish } from './hooks/use-article-publish';
 import ArticleBasics from './components/article-basics/article-basics.vue';
 import ArticleBody from './components/article-body/article-body.vue';
@@ -21,22 +21,22 @@ import ArticleDraftConflict from './components/article-dialogs/article-draft-con
 import ArticleLeaveDialog from './components/article-dialogs/article-leave-dialog.vue';
 import ArticlePublishConflictDialog from './components/article-dialogs/article-publish-conflict-dialog.vue';
 import ArticlePublishDialog from './components/article-dialogs/article-publish-dialog.vue';
+import ArticleEditorHeader from './components/article-editor-header/article-editor-header.vue';
 import ArticlePreview from './components/article-preview/article-preview.vue';
-import ArticleStatus from './components/article-status/article-status.vue';
 
 const store = useArticleDraftStore();
 const route = useRoute();
 const router = useRouter();
 const { hasAuth } = useAuth();
-const canEdit = computed(() => hasAuth(PERMISSION_CODE.ARTICLE_EDIT) && hasAuth(PERMISSION_CODE.ARTICLE_READ));
-const canPublish = computed(() => canEdit.value && hasAuth(PERMISSION_CODE.ARTICLE_PUBLISH));
+const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
+const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
 const articlePublishDialogRef = useTemplateRef('articlePublishDialogRef');
 const navigationIssue = ref<string | null>(null);
 const body = computed(() => analyzeArticleHtml(store.form.bodyHtml, store.uploadedImages));
 const draftIssue = computed(() => getDraftValidationIssue(store.form, body.value));
 const publishIssue = computed(() => getPublishValidationIssue(store.form, body.value));
 const { loading, errorText, open, reload, stop: stopLoad } = useArticleDraftLoad(() => canEdit.value);
-const { save, waitForSave } = useArticleDraftSave({
+const { canSave, save, waitForSave } = useArticleDraftSave({
   canEdit: () => canEdit.value && !loading.value,
   invalidReason: () => draftIssue.value
 });
@@ -50,24 +50,15 @@ const publisher = useArticlePublish({
   }
 });
 const { stage, busy: publishing, message: publishMessage, onlineVersion } = publisher;
-const allowSave = computed(
-  () =>
-    canEdit.value &&
-    !!store.draft &&
-    !loading.value &&
-    !store.isFormLocked &&
-    !store.hasPendingUpload &&
-    store.saveIssue?.kind !== 'conflict' &&
-    !draftIssue.value
-);
+const canSaveDraft = computed(() => canSave('manual'));
 const leave = useArticleLeave({
   save,
   waitForSave,
-  canSave: () => allowSave.value
+  canSave: () => canSave('leave')
 });
 const { show: showLeave, leaving, trying: savingToLeave } = leave;
 const fieldsDisabled = computed(() => !canEdit.value || loading.value || leaving.value || store.isFormLocked);
-const autosavePaused = computed(() => fieldsDisabled.value || !allowSave.value || Boolean(store.saveIssue));
+const autosavePaused = computed(() => fieldsDisabled.value || !canSave('auto'));
 const autosave = useArticleAutosave(() => {
   if (!autosavePaused.value && store.isDirty) void save('auto');
 });
@@ -98,12 +89,12 @@ function confirmPublish() {
   if (!leaving.value) void publisher.publish();
 }
 
-onBeforeRouteLeave(() => stage.value === 'published' || leave.request());
-onBeforeRouteUpdate(
-  (to, from) => getArticleDraftId(to.query.draftId) === getArticleDraftId(from.query.draftId) || leave.request()
-);
-const removeAfterEach = router.afterEach(() => leave.finishNavigation());
-const removeReloadGuard = useAppStore().registerPageReloadGuard(() => stage.value === 'published' || leave.request());
+useArticleLeaveGuard({
+  request: leave.request,
+  finishNavigation: leave.finishNavigation,
+  beforeUnload: leave.beforeUnload,
+  isPublished: () => stage.value === 'published'
+});
 watch(draftId, id => {
   if (route.name === 'operation-management_article-edit') void loadRoute(id);
 });
@@ -112,14 +103,8 @@ watch(canEdit, value => {
   else if (store.draft) autosave.start();
   else if (draftId.value) void loadRoute(draftId.value);
 });
-onMounted(() => {
-  window.addEventListener('beforeunload', leave.beforeUnload);
-  void loadRoute(draftId.value);
-});
+onMounted(() => void loadRoute(draftId.value));
 onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', leave.beforeUnload);
-  removeAfterEach();
-  removeReloadGuard();
   autosave.stop();
   stopLoad();
   leave.cancel();
@@ -129,44 +114,30 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mx-auto w-full max-w-1360px">
-    <div class="mb-16px flex flex-wrap items-center justify-between gap-x-20px gap-y-12px">
-      <div class="min-w-0">
-        <h1 class="mb-6px text-22px font-650">编辑文章</h1>
-        <ArticleStatus v-if="store.draft" :working="publishing" :autosave-paused="autosavePaused" />
-      </div>
-      <div class="flex flex-shrink-0 flex-wrap items-center gap-8px">
-        <NButton
-          :disabled="leaving || (publishing && stage !== 'published') || stage === 'conflict'"
-          @click="returnToList"
-        >
-          返回文章列表
-        </NButton>
-        <NButton
-          v-if="store.draft"
-          :loading="store.isSaving"
-          :disabled="!allowSave || leaving || !store.isDirty"
-          @click="save('manual')"
-        >
-          保存草稿
-        </NButton>
-        <NButton
-          v-if="store.draft && canPublish && stage === 'idle'"
-          type="primary"
-          :disabled="
-            fieldsDisabled || store.hasPendingUpload || store.saveIssue?.kind === 'conflict' || Boolean(draftIssue)
-          "
-          :loading="publishing"
-          @click="articlePublishDialogRef?.open()"
-        >
-          发布文章
-        </NButton>
-      </div>
-    </div>
+    <ArticleEditorHeader
+      :has-draft="Boolean(store.draft)"
+      :autosave-paused="autosavePaused"
+      :back-disabled="leaving || (publishing && stage !== 'published') || stage === 'conflict'"
+      :save-disabled="!canSaveDraft || leaving || !store.isDirty"
+      :saving="store.isSaving"
+      :show-publish="stage === 'idle'"
+      :publish-disabled="!canPublish || !canSaveDraft || leaving"
+      :publishing="publishing"
+      @back="returnToList"
+      @save="save('manual')"
+      @publish="articlePublishDialogRef?.open()"
+    />
 
     <NAlert v-if="navigationIssue" type="error" class="mb-12px">{{ navigationIssue }}</NAlert>
     <NAlert v-if="errorText" type="error" class="mb-12px">
       {{ errorText }}
-      <NButton v-if="draftId && !store.draft && canEdit" size="small" class="ml-10px" @click="loadRoute(draftId)">
+      <NButton
+        v-show="draftId && !store.draft"
+        v-permission.all="ARTICLE_EDIT_PERMISSIONS"
+        size="small"
+        class="ml-10px"
+        @click="loadRoute(draftId)"
+      >
         重试加载
       </NButton>
     </NAlert>
@@ -185,6 +156,7 @@ onBeforeUnmount(() => {
         <NAlert v-if="stage === 'uncertain'" type="warning" title="发布结果尚未确认">
           {{ publishMessage }}
           <NButton
+            v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
             class="ml-10px"
             size="small"
             secondary
@@ -233,7 +205,7 @@ onBeforeUnmount(() => {
     <ArticleLeaveDialog
       :show="showLeave"
       :saving="savingToLeave"
-      :can-save="allowSave"
+      :can-save="canSave('leave')"
       :issue="store.saveIssue?.message ?? draftIssue"
       :publish-uncertain="stage === 'uncertain'"
       @save="leave.saveAndLeave"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { NAlert } from 'naive-ui';
+import { ARTICLE_EDIT_PERMISSIONS } from '../../config/article-permissions';
 import { useArticleDraftStore } from '../../store/article-draft-store';
 
 const props = defineProps<{ loading: boolean; disabled: boolean }>();
@@ -41,6 +42,7 @@ function reload() {
         保留本页内容副本
       </NButton>
       <NButton
+        v-permission.all="ARTICLE_EDIT_PERMISSIONS"
         size="small"
         secondary
         type="warning"
@@ -64,7 +66,7 @@ function reload() {
     只有加载成功后才会替换当前表单。未保存的本页修改将丢弃，请先复制需要保留的内容。
     <template #action>
       <NButton @click="showReload = false">继续留在本页</NButton>
-      <NButton type="warning" @click="reload">丢弃本地修改并加载</NButton>
+      <NButton v-permission.all="ARTICLE_EDIT_PERMISSIONS" type="warning" @click="reload">丢弃本地修改并加载</NButton>
     </template>
   </NModal>
 </template>

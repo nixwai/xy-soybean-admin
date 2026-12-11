@@ -16,7 +16,10 @@ vi.mock('@/store/modules/auth', () => ({
 
 import { permission } from '@/directives/permission';
 
-type MountedHook = (el: HTMLElement, binding: { value: string | string[] | undefined }) => void;
+type MountedHook = (
+  el: HTMLElement,
+  binding: { value: string | readonly string[] | undefined; modifiers: { all?: boolean } }
+) => void;
 
 const mounted = permission.mounted as unknown as MountedHook;
 
@@ -28,9 +31,9 @@ function createMountedElement() {
   return { el, removeChild };
 }
 
-function applyDirective(value: string | string[] | undefined) {
+function applyDirective(value: string | readonly string[] | undefined, modifiers = {}) {
   const { el, removeChild } = createMountedElement();
-  mounted(el, { value });
+  mounted(el, { value, modifiers });
 
   return removeChild;
 }
@@ -57,6 +60,32 @@ describe('v-permission 指令', () => {
   it('传入编码数组时命中任一即保留', () => {
     state.permissions = ['article.read'];
     expect(applyDirective(['article.edit', 'article.read'])).not.toHaveBeenCalled();
+  });
+
+  it('默认模式忽略空项，.all 模式不会把空项当作已授权', () => {
+    state.permissions = ['article.edit'];
+    expect(applyDirective(['article.edit', ''])).not.toHaveBeenCalled();
+    expect(applyDirective(['article.edit', ''], { all: true })).toHaveBeenCalledTimes(1);
+  });
+
+  it('使用 .all 时必须拥有全部权限，权限顺序不影响结果', () => {
+    const codes = ['article.read', 'article.edit', 'article.publish'] as const;
+    state.permissions = ['article.edit', 'article.read'];
+    expect(applyDirective(codes, { all: true })).toHaveBeenCalledTimes(1);
+
+    state.permissions = ['article.publish', 'article.edit', 'article.read'];
+    expect(applyDirective(codes, { all: true })).not.toHaveBeenCalled();
+  });
+
+  it('使用 .all 时根管理员无需逐项授权，但取值不能为空且必须已登录', () => {
+    state.isRootAdmin = true;
+    expect(applyDirective(['article.read', 'article.edit'], { all: true })).not.toHaveBeenCalled();
+    expect(applyDirective([], { all: true })).toHaveBeenCalledTimes(1);
+    expect(applyDirective([''], { all: true })).toHaveBeenCalledTimes(1);
+    expect(applyDirective(undefined, { all: true })).toHaveBeenCalledTimes(1);
+
+    state.isLogin = false;
+    expect(applyDirective(['article.read', 'article.edit'], { all: true })).toHaveBeenCalledTimes(1);
   });
 
   it('根管理员恒显示，未登录恒隐藏', () => {

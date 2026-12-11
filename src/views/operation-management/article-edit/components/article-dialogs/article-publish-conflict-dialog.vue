@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ARTICLE_PUBLISH_PERMISSIONS } from '../../config/article-permissions';
+
 const props = defineProps<{
   show: boolean;
   busy: boolean;
@@ -33,14 +35,21 @@ const emit = defineEmits<{ confirm: [id: string]; refresh: []; cancel: [] }>();
     </dl>
     <template #action>
       <NButton :disabled="props.busy" @click="emit('cancel')">取消发布</NButton>
-      <NButton v-if="!props.version" :loading="props.busy" :disabled="!props.canPublish" @click="emit('refresh')">
+      <NButton
+        v-show="!props.version"
+        v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
+        :loading="props.busy"
+        :disabled="!props.canPublish"
+        @click="emit('refresh')"
+      >
         重新获取线上版本
       </NButton>
       <NButton
-        v-else
+        v-show="props.version"
+        v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
         type="warning"
         :disabled="!props.canPublish || props.busy"
-        @click="props.version.currentVersionId && emit('confirm', props.version.currentVersionId)"
+        @click="props.version?.currentVersionId && emit('confirm', props.version.currentVersionId)"
       >
         确认基于此版本发布
       </NButton>

@@ -16,10 +16,15 @@ export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
   const store = useArticleDraftStore();
   let active: { session: number; result: Promise<boolean> } | null = null;
 
-  function canSave(source: ArticleSaveSource) {
+  function canAttemptSave(source: ArticleSaveSource) {
     if (!store.draft || !canEdit() || store.hasPendingUpload || store.saveIssue?.kind === 'conflict') return false;
     if (store.isFormLocked && source !== 'publish') return false;
     return source !== 'auto' || !store.saveIssue;
+  }
+
+  /** 判断当前来源是否允许保存，实际提交仍以排队结束后的状态为准。 */
+  function canSave(source: ArticleSaveSource) {
+    return canAttemptSave(source) && !invalidReason();
   }
 
   async function perform(payload: Api.Article.DraftSaveRequest, session: number) {
@@ -41,16 +46,15 @@ export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
 
   async function save(source: ArticleSaveSource): Promise<boolean> {
     const { session } = store;
-    if (!canSave(source)) return false;
+    if (!canAttemptSave(source)) return false;
     while (true) {
       const pending = active;
       if (pending?.session !== session) break;
       if (source === 'auto' || !(await pending.result)) return false;
-      if (store.session !== session || !canSave(source)) return false;
+      if (store.session !== session || !canAttemptSave(source)) return false;
     }
 
-    const issue = invalidReason();
-    if (issue) return false;
+    if (!canSave(source)) return false;
     if (!store.isDirty) return true;
     const payload = store.snapshot();
     if (!payload) return false;
@@ -72,5 +76,5 @@ export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
     }
   }
 
-  return { save, waitForSave };
+  return { canSave, save, waitForSave };
 }

@@ -130,6 +130,59 @@ describe('文章草稿保存和发布', () => {
     expect(api.fetchArticleDraftSave).toHaveBeenCalledTimes(1);
   });
 
+  it('只有符合草稿权限、校验及上传条件时才具备保存资格', () => {
+    const { store, access, canSave } = setup();
+    expect(canSave('manual')).toBe(true);
+    access.edit = false;
+    expect(canSave('leave')).toBe(false);
+    access.edit = true;
+    access.issue = '正文太长';
+    expect(canSave('manual')).toBe(false);
+    access.issue = null;
+    const finish = store.beginUpload();
+    expect(canSave('manual')).toBe(false);
+    finish();
+    expect(canSave('manual')).toBe(true);
+    store.reset();
+    expect(canSave('manual')).toBe(false);
+  });
+
+  it('按保存来源处理可重试错误、发布锁与修订冲突', () => {
+    const { store, canSave } = setup();
+    store.setSaveIssue({ kind: 'failure', message: '保存失败' });
+    expect(canSave('auto')).toBe(false);
+    expect(canSave('manual')).toBe(true);
+    expect(canSave('leave')).toBe(true);
+    store.setFormLocked(true);
+    expect(canSave('manual')).toBe(false);
+    expect(canSave('leave')).toBe(false);
+    expect(canSave('publish')).toBe(true);
+    store.setFormLocked(false);
+    store.markConflict();
+    expect(canSave('auto')).toBe(false);
+    expect(canSave('manual')).toBe(false);
+    expect(canSave('leave')).toBe(false);
+    expect(canSave('publish')).toBe(false);
+  });
+
+  it('串行等待后重新检查内容，校验条件改变时不提交后续保存', async () => {
+    const { store, access, save, canSave } = setup();
+    const response = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
+    api.fetchArticleDraftSave.mockReturnValueOnce(response.promise);
+    store.setForm({ title: '本次保存' });
+    const first = save('manual');
+    store.setForm({ title: '等待期间修改' });
+    const second = save('manual');
+    expect(canSave('manual')).toBe(true);
+
+    access.issue = '修改后的内容不满足保存条件';
+    response.resolve(ok({ ...initial, title: '本次保存', revision: 8 }));
+    expect(await first).toBe(true);
+    expect(await second).toBe(false);
+    expect(store.isDirty).toBe(true);
+    expect(api.fetchArticleDraftSave).toHaveBeenCalledTimes(1);
+  });
+
   it('权限失效、校验不通过或上传未结束都不发保存及发布请求', async () => {
     const { store, access, save, publisher } = setup();
     store.setForm({ title: '改动' });

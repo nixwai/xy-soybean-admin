@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { ARTICLE_PUBLISH_PERMISSIONS } from '../../config/article-permissions';
 
 const props = defineProps<{ disabled: boolean; issue: string | null }>();
 const emit = defineEmits<{ confirm: [] }>();
@@ -25,7 +26,12 @@ defineExpose({ open });
     <p v-else>将先保存本页修改，再把草稿发布为文章的最新版本。</p>
     <template #action>
       <NButton @click="show = false">再检查一下</NButton>
-      <NButton type="primary" :disabled="props.disabled || Boolean(props.issue)" @click="handleConfirm">
+      <NButton
+        v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
+        type="primary"
+        :disabled="props.disabled || Boolean(props.issue)"
+        @click="handleConfirm"
+      >
         确认发布
       </NButton>
     </template>
