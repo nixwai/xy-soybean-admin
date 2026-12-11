@@ -5,12 +5,6 @@ import type {
   ArticleListSearchModel
 } from '@/views/operation-management/typings';
 
-/** 文章表格的默认分页大小。 */
-export const ARTICLE_PAGE_SIZE = 20;
-
-/** 文章表格可选的每页条数。 */
-export const ARTICLE_PAGE_SIZES = [10, 20, 50, 100];
-
 /** 文章上下架筛选项。 */
 export const ARTICLE_STATUS_OPTIONS = [
   { label: '上架', value: 1 },

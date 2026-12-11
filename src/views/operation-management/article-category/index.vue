@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, onMounted, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleCategoryList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createArticleCategorySearch } from '../config/article';
 import { toCategoryFilters } from '../utils/article-filters';
-import { useArticlePage } from '../hooks/use-article-page';
 import { createCategoryColumns } from './utils/category-columns';
 import { useArticleCategoryDelete } from './hooks/use-article-category-delete';
 import CategoryEditModal from './components/category-edit-modal.vue';
@@ -14,10 +14,12 @@ import CategorySearch from './components/category-search.vue';
 
 const { hasAuth } = useAuth();
 const categoryEditModalRef = useTemplateRef('categoryEditModalRef');
-const query = ref(createArticleCategorySearch());
-const { items, loading, errorText, pagination, load, search } = useArticlePage(
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(
   fetchArticleCategoryList,
-  toCategoryFilters(query.value)
+  {
+    createQuery: createArticleCategorySearch,
+    toFilters: toCategoryFilters
+  }
 );
 const { deletingId, deleteCategory } = useArticleCategoryDelete(load);
 
@@ -31,22 +33,13 @@ const columns = computed(() =>
   })
 );
 
-function handleSearch() {
-  return search(toCategoryFilters(query.value));
-}
-
-function handleReset() {
-  query.value = createArticleCategorySearch();
-  return handleSearch();
-}
-
 onMounted(load);
 </script>
 
 <template>
   <NSpace vertical :size="16">
     <NCard :bordered="false" class="card-wrapper">
-      <CategorySearch v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
+      <CategorySearch v-model="query" :loading="loading" @search="search" @reset="reset" />
     </NCard>
     <NCard title="文章分类" :bordered="false" class="card-wrapper">
       <template #header-extra>

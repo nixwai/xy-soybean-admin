@@ -8,9 +8,6 @@ import type {
   AdminTypeFilter
 } from '../typings';
 
-/** 管理员列表的默认分页大小。 */
-export const ADMIN_PAGE_SIZE = 20;
-
 /** 管理员列表状态筛选选项。 */
 export const ADMIN_STATUS_OPTIONS: Array<{ label: string; value: AdminStatusFilter }> = [
   { label: '已启用', value: 'active' },

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted } from 'vue';
 import { NDataTable, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createArticleSearch } from '../../config/article';
 import { toArticleFilters } from '../../utils/article-filters';
 import { createArticleColumns } from '../utils/article-columns';
-import { useArticlePage } from '../../hooks/use-article-page';
 import { useArticleStatus } from '../hooks/use-article-status';
 import ArticleSearch from './article-search.vue';
 
@@ -20,11 +20,10 @@ const emit = defineEmits<{
 }>();
 
 const { hasAuth } = useAuth();
-const query = ref(createArticleSearch());
-const { items, loading, errorText, pagination, load, search } = useArticlePage(
-  fetchArticleList,
-  toArticleFilters(query.value)
-);
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchArticleList, {
+  createQuery: createArticleSearch,
+  toFilters: toArticleFilters
+});
 const { updatingId, toggleStatus } = useArticleStatus(load);
 const columns = computed(() =>
   createArticleColumns({
@@ -38,21 +37,12 @@ const columns = computed(() =>
   })
 );
 
-function handleSearch() {
-  return search(toArticleFilters(query.value));
-}
-
-function handleReset() {
-  query.value = createArticleSearch();
-  return handleSearch();
-}
-
 onMounted(load);
 </script>
 
 <template>
   <NSpace vertical :size="16">
-    <ArticleSearch v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
+    <ArticleSearch v-model="query" :loading="loading" @search="search" @reset="reset" />
     <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
     <NDataTable
       remote

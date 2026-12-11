@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
-import type { PaginationProps } from 'naive-ui';
-import { PAGE_SIZE_OPTIONS } from '../config/constants';
+import { fetchRoleList } from '@/service/api';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { toRoleFilters } from '../utils/list-filters';
 import { usePermissionCatalog } from '../hooks/use-permission-catalog';
+import { createDefaultRoleQuery } from './config/constants';
 import { createRoleColumns } from './utils/role-columns';
 import { useRoleDelete } from './hooks/use-role-delete';
-import { useRoleQuery } from './hooks/use-role-query';
 import { useRoleStatus } from './hooks/use-role-status';
 import RoleFormModal from './components/role-form-modal.vue';
 import RolePermissionModal from './components/role-permission-modal.vue';
 import RoleSearchForm from './components/role-search-form.vue';
 
-const { loading, items, total, page, pageSize, query, load, search, reset, changePage, changePageSize } =
-  useRoleQuery();
+const { query, items, loading, pagination, load, search, reset } = usePaginatedList(fetchRoleList, {
+  createQuery: createDefaultRoleQuery,
+  toFilters: toRoleFilters
+});
 const { permissionLoading, permissionGroups, loadPermissionCatalog } = usePermissionCatalog();
 const { pendingId, toggle: toggleStatus } = useRoleStatus({ onSuccess: load });
 const { remove: deleteRole } = useRoleDelete({ onSuccess: load });
@@ -34,17 +37,6 @@ const columns = computed(() =>
     onToggleStatus: toggleStatus
   })
 );
-
-const pagination = computed<PaginationProps>(() => ({
-  page: page.value,
-  pageSize: pageSize.value,
-  itemCount: total.value,
-  pageSizes: PAGE_SIZE_OPTIONS,
-  showSizePicker: true,
-  prefix: ({ itemCount }) => `共 ${itemCount} 条`,
-  onChange: changePage,
-  onUpdatePageSize: changePageSize
-}));
 
 /** 同时刷新角色列表和可分配权限目录。 */
 async function refresh() {

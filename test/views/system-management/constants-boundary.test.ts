@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADMIN_PAGE_SIZE,
   createAdminDeleteForm,
   createAdminPasswordForm,
   createAdminRoleAssignForm
@@ -8,16 +7,13 @@ import {
 import {
   ROLE_CODE_PATTERN,
   ROLE_FORM_RULES,
-  ROLE_PAGE_SIZE,
   createRoleForm,
   createRolePermissionAssignForm,
   toRoleForm
 } from '@/views/system-management/role/config/constants';
 
 describe('管理员和角色配置契约', () => {
-  it('暴露稳定分页大小并创建全部独立表单模型', () => {
-    expect(ADMIN_PAGE_SIZE).toBe(20);
-    expect(ROLE_PAGE_SIZE).toBe(20);
+  it('创建全部独立表单模型', () => {
     expect(createAdminRoleAssignForm()).toEqual({ roleIds: [] });
     expect(createAdminDeleteForm()).toEqual({ currentPassword: '' });
     expect(createAdminPasswordForm()).toEqual({

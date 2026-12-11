@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
-import type { PaginationProps } from 'naive-ui';
+import { fetchAdminList } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
-import { PAGE_SIZE_OPTIONS } from '../config/constants';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { toAdminFilters } from '../utils/list-filters';
 import { useRoleOptions } from '../hooks/use-role-options';
+import { createDefaultAdminQuery } from './config/constants';
 import { createAdminColumns } from './utils/admin-columns';
-import { useAdminQuery } from './hooks/use-admin-query';
 import { useAdminStatus } from './hooks/use-admin-status';
 import AdminDeleteModal from './components/admin-delete-modal.vue';
 import AdminFormModal from './components/admin-form-modal.vue';
@@ -15,8 +16,10 @@ import AdminRoleModal from './components/admin-role-modal.vue';
 import AdminSearchForm from './components/admin-search-form.vue';
 
 const authStore = useAuthStore();
-const { loading, items, total, page, pageSize, query, load, search, reset, changePage, changePageSize } =
-  useAdminQuery();
+const { query, items, loading, pagination, load, search, reset } = usePaginatedList(fetchAdminList, {
+  createQuery: createDefaultAdminQuery,
+  toFilters: toAdminFilters
+});
 const { roleLoading, roles, roleNameMap, loadRoles } = useRoleOptions();
 const { pendingId, toggle: toggleStatus } = useAdminStatus({ onSuccess: load });
 
@@ -37,17 +40,6 @@ const columns = computed(() =>
     onToggleStatus: toggleStatus
   })
 );
-
-const pagination = computed<PaginationProps>(() => ({
-  page: page.value,
-  pageSize: pageSize.value,
-  itemCount: total.value,
-  pageSizes: PAGE_SIZE_OPTIONS,
-  showSizePicker: true,
-  prefix: ({ itemCount }) => `共 ${itemCount} 条`,
-  onChange: changePage,
-  onUpdatePageSize: changePageSize
-}));
 
 /** 同时刷新管理员列表和角色选项，保证角色名称展示与最新数据一致。 */
 async function refresh() {
