@@ -2,12 +2,18 @@
 import { computed, h, shallowRef, watch } from 'vue';
 import { NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
+import { PERMISSION_CODE } from '@/constants/permission';
+import { useAuth } from '@/hooks/business/auth';
 import { formatDateTime } from '@/views/system-management/utils/datetime';
 import { useArticleVersionList } from '../hooks/use-article-version-list';
 
 const article = shallowRef<Api.Article.ArticleSummary | null>(null);
-const props = defineProps<{ canEdit: boolean; entryPending: boolean }>();
+const props = defineProps<{ entryPending: boolean }>();
 const emit = defineEmits<{ editVersion: [articleId: string, versionId: string]; contextChanged: [] }>();
+
+const { hasAuth } = useAuth();
+/** 版本入口的编辑权限在组件创建时判定一次。 */
+const canEdit = hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
 
 const { items, loading, errorText, pagination, load } = useArticleVersionList(() => article.value?.id);
 
@@ -26,7 +32,7 @@ defineExpose({ open });
 
 function renderVersion(row: Api.Article.VersionSummary) {
   return h(NSpace, { size: 6, align: 'center', wrap: false }, () => [
-    props.canEdit
+    canEdit
       ? h(
           NButton,
           {
@@ -55,7 +61,7 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
     { title: '发布时间', key: 'publishedAt', width: 165, render: row => formatDateTime(row.publishedAt) }
   ];
 
-  if (!props.canEdit) return versionColumns;
+  if (!canEdit) return versionColumns;
   return [
     ...versionColumns,
     {

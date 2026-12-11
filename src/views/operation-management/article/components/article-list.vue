@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { NDataTable, NSpace } from 'naive-ui';
-import type { SelectOption } from 'naive-ui';
+import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleList } from '@/service/api';
+import { useAuth } from '@/hooks/business/auth';
 import { createArticleSearch } from '../../config/article';
 import { toArticleFilters } from '../../utils/article-filters';
 import { createArticleColumns } from '../utils/article-columns';
@@ -11,10 +12,6 @@ import { useArticleStatus } from '../hooks/use-article-status';
 import ArticleSearch from './article-search.vue';
 
 const props = defineProps<{
-  categoryOptions: SelectOption[];
-  categoriesLoading: boolean;
-  canEdit: boolean;
-  canChangeStatus: boolean;
   entryPending: boolean;
 }>();
 const emit = defineEmits<{
@@ -22,6 +19,7 @@ const emit = defineEmits<{
   history: [article: Api.Article.ArticleSummary];
 }>();
 
+const { hasAuth } = useAuth();
 const query = ref(createArticleSearch());
 const { items, loading, errorText, pagination, load, search } = useArticlePage(
   fetchArticleList,
@@ -30,8 +28,8 @@ const { items, loading, errorText, pagination, load, search } = useArticlePage(
 const { updatingId, toggleStatus } = useArticleStatus(load);
 const columns = computed(() =>
   createArticleColumns({
-    canEdit: props.canEdit,
-    canChangeStatus: props.canChangeStatus,
+    canEdit: hasAuth(PERMISSION_CODE.ARTICLE_EDIT),
+    canChangeStatus: hasAuth(PERMISSION_CODE.ARTICLE_STATUS),
     entryPending: props.entryPending,
     updatingId: updatingId.value,
     onEdit: id => emit('edit', id),
@@ -54,14 +52,7 @@ onMounted(load);
 
 <template>
   <NSpace vertical :size="16">
-    <ArticleSearch
-      v-model="query"
-      :options="props.categoryOptions"
-      :categories-loading="props.categoriesLoading"
-      :loading="loading"
-      @search="handleSearch"
-      @reset="handleReset"
-    />
+    <ArticleSearch v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
     <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
     <NDataTable
       remote

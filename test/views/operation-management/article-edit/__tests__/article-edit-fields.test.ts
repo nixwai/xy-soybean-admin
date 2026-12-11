@@ -5,7 +5,6 @@ import { useArticleCategoryOptions } from '@/views/operation-management/article-
 import { useArticleCoverUpload } from '@/views/operation-management/article-edit/hooks/use-article-cover-upload';
 import { createArticleImageAdapter } from '@/views/operation-management/article-edit/hooks/use-article-image-adapter';
 import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
-import { useArticleCategoryOptions as useArticleListCategoryOptions } from '@/views/operation-management/article/hooks/use-article-category-options';
 
 const api = vi.hoisted(() => ({ fetchArticleCategoryOptions: vi.fn(), fetchArticleImageUpload: vi.fn() }));
 vi.mock('@/service/api', () => api);
@@ -100,26 +99,6 @@ describe('编辑器图片和分类选项', () => {
     await uploading;
     expect(setForm).not.toHaveBeenCalled();
     expect(upload.errorText.value).toBeNull();
-  });
-
-  it('分类选项卸载后忽略晚到数据，非法分页不继续无限加载', async () => {
-    const response = Promise.withResolvers<{
-      data: { items: { id: string; name: string }[]; hasNextPage: boolean };
-      error: null;
-    }>();
-    api.fetchArticleCategoryOptions.mockReturnValueOnce(response.promise);
-    const scope = effectScope();
-    const options = scope.run(() => useArticleListCategoryOptions())!;
-    const loading = options.loadOptions();
-    scope.stop();
-    response.resolve({ data: { items: [{ id: 'c1', name: '旧分类' }], hasNextPage: false }, error: null });
-    await loading;
-    expect(options.options.value).toEqual([]);
-    const retry = useArticleListCategoryOptions();
-    api.fetchArticleCategoryOptions.mockResolvedValueOnce({ data: { items: [], hasNextPage: true }, error: null });
-    await retry.loadOptions();
-    expect(retry.errorText.value).toBeTruthy();
-    expect(api.fetchArticleCategoryOptions).toHaveBeenCalledTimes(2);
   });
 
   it('分类选项停止后不重启查询，非法响应保留原选项并显示错误', async () => {

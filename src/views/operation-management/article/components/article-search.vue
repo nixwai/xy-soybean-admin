@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NButton, NDatePicker, NForm, NFormItem, NGi, NGrid, NInput, NSelect, NSpace } from 'naive-ui';
-import type { SelectOption } from 'naive-ui';
 import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/typings';
 import { ARTICLE_STATUS_OPTIONS, ARTICLE_TEXT_MAX_LENGTH, ARTICLE_TITLE_FILTER_MAX_LENGTH } from '../../config/article';
+import { useArticleCategoryStore } from '../store/article-category-store';
 
-const props = defineProps<{ options: SelectOption[]; categoriesLoading: boolean; loading: boolean }>();
+const props = defineProps<{ loading: boolean }>();
+const categoryStore = useArticleCategoryStore();
 const query = defineModel<ArticleBasicSearchModel | ArticleListSearchModel>({ required: true });
 const emit = defineEmits<{ search: []; reset: [] }>();
 const advanced = computed(() => ('isOnline' in query.value ? query.value : null));
@@ -29,8 +30,8 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
         <NFormItem label="分类">
           <NSelect
             v-model:value="query.categoryId"
-            :options="props.options"
-            :loading="props.categoriesLoading"
+            :options="categoryStore.options"
+            :loading="categoryStore.loading"
             :input-props="{ 'aria-label': '分类' }"
             filterable
             clearable

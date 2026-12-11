@@ -13,7 +13,6 @@ import CategoryEditModal from './components/category-edit-modal.vue';
 import CategorySearch from './components/category-search.vue';
 
 const { hasAuth } = useAuth();
-const canCreate = computed(() => hasAuth(PERMISSION_CODE.ARTICLE_CATEGORY_CREATE));
 const categoryEditModalRef = useTemplateRef('categoryEditModalRef');
 const query = ref(createArticleCategorySearch());
 const { items, loading, errorText, pagination, load, search } = useArticlePage(
@@ -53,7 +52,14 @@ onMounted(load);
       <template #header-extra>
         <NSpace>
           <NButton size="small" :loading="loading" @click="load">刷新</NButton>
-          <NButton v-if="canCreate" size="small" type="primary" @click="categoryEditModalRef?.open()">新建分类</NButton>
+          <NButton
+            v-permission="PERMISSION_CODE.ARTICLE_CATEGORY_CREATE"
+            size="small"
+            type="primary"
+            @click="categoryEditModalRef?.open()"
+          >
+            新建分类
+          </NButton>
         </NSpace>
       </template>
       <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>

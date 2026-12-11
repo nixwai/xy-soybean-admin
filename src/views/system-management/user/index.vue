@@ -11,14 +11,13 @@ import { useUserStatus } from './hooks/use-user-status';
 import UserSearchForm from './components/user-search-form.vue';
 
 const { hasAuth } = useAuth();
-const canUpdate = computed(() => hasAuth(PERMISSION_CODE.USER_UPDATE));
 const { loading, items, total, page, pageSize, query, load, search, reset, changePage, changePageSize } =
   useUserQuery();
 const { pendingId, toggle: toggleStatus } = useUserStatus({ onSuccess: load });
 
 const columns = computed(() =>
   createUserColumns({
-    canUpdate: canUpdate.value,
+    canUpdate: hasAuth(PERMISSION_CODE.USER_UPDATE),
     pendingStatusId: pendingId,
     onToggleStatus: toggleStatus
   })

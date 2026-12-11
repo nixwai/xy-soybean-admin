@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { NDataTable, NSpace } from 'naive-ui';
-import type { SelectOption } from 'naive-ui';
 import { fetchArticleDraftList } from '@/service/api';
 import { createArticleDraftSearch } from '../../config/article';
 import { toDraftFilters } from '../../utils/article-filters';
@@ -10,7 +9,7 @@ import { useArticlePage } from '../../hooks/use-article-page';
 import { useArticleDraftDelete } from '../hooks/use-article-draft-delete';
 import ArticleSearch from './article-search.vue';
 
-const props = defineProps<{ categoryOptions: SelectOption[]; categoriesLoading: boolean; entryPending: boolean }>();
+const props = defineProps<{ entryPending: boolean }>();
 const emit = defineEmits<{ resume: [id: string] }>();
 
 const query = ref(createArticleDraftSearch());
@@ -42,14 +41,7 @@ onMounted(load);
 
 <template>
   <NSpace vertical :size="16">
-    <ArticleSearch
-      v-model="query"
-      :options="props.categoryOptions"
-      :categories-loading="props.categoriesLoading"
-      :loading="loading"
-      @search="handleSearch"
-      @reset="handleReset"
-    />
+    <ArticleSearch v-model="query" :loading="loading" @search="handleSearch" @reset="handleReset" />
     <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
     <NDataTable
       remote
