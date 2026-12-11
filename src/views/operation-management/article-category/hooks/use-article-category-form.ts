@@ -26,12 +26,12 @@ export function useArticleCategoryForm() {
     model.value = row ? { name: row.name, sortOrder: row.sortOrder } : { name: '', sortOrder: 0 };
   }
 
-  /** 仅保存当前打开的表单，避免旧表单校验结束后误提交。 */
-  async function save(form: CategoryFormFields) {
-    if (!active || saving.value || form !== model.value) return false;
+  /** 提交当前分类表单。 */
+  async function save() {
+    if (!active || saving.value) return false;
 
-    const name = form.name.trim();
-    const { sortOrder } = form;
+    const name = model.value.name.trim();
+    const { sortOrder } = model.value;
     const { min, max } = ARTICLE_CATEGORY_SORT_RANGE;
     if (!name || Array.from(name).length > ARTICLE_CATEGORY_NAME_MAX_LENGTH) return false;
     if (sortOrder === null || !Number.isInteger(sortOrder) || sortOrder < min || sortOrder > max) return false;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { NButton, NForm, NFormItem, NInput, NInputNumber, NModal, NSpace } from 'naive-ui';
 import { useNaiveForm } from '@/hooks/common/form';
 import {
@@ -11,33 +11,27 @@ import { useArticleCategoryForm } from '../hooks/use-article-category-form';
 
 const emit = defineEmits<{ saved: [] }>();
 const show = ref(false);
-const { formRef, validate, restoreValidation } = useNaiveForm();
+const { formRef, restoreValidation } = useNaiveForm();
 const { model, isEdit, saving, reset, save } = useArticleCategoryForm();
 
-// 同一份表单只运行一次提交校验，重开后的新表单不受旧校验阻塞。
-let validatingModel: typeof model.value | null = null;
+watch(show, value => {
+  if (value) restoreValidation();
+});
 
 /** 按当前分类回填，或显示空白的新建表单。 */
 function open(row?: Api.Article.Category) {
   if (saving.value) return;
   reset(row);
-  void restoreValidation();
   show.value = true;
 }
 
 async function handleSave() {
-  const currentModel = model.value;
-  if (!show.value || saving.value || !formRef.value || validatingModel === currentModel) return;
-
-  validatingModel = currentModel;
   try {
-    await validate();
+    await formRef.value?.validate();
   } catch {
     return;
-  } finally {
-    if (validatingModel === currentModel) validatingModel = null;
   }
-  if (!show.value || !(await save(currentModel))) return;
+  if (!show.value || !(await save())) return;
 
   window.$message?.success(isEdit.value ? '分类已更新' : '分类已创建');
   show.value = false;
