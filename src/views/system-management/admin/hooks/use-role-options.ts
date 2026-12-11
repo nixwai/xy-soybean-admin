@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue';
 import { fetchRoleList } from '@/service/api';
-import { OPTION_PAGE_SIZE } from '../config/constants';
+
+/** 角色选项一次拉取的最大条数，取后端分页上限以尽量一次取全。 */
+const OPTION_PAGE_SIZE = 100;
 
 /** 角色选项数据源，供管理员角色绑定和角色名称展示复用。 */
 export function useRoleOptions() {
