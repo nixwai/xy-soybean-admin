@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { NText } from 'naive-ui';
+import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
 import { ARTICLE_SUMMARY_LIMIT, ARTICLE_TITLE_LIMIT } from '../../config/article-limits';
 import { countArticleCharacters } from '../../utils/article-validation';
 import { useArticleDraftStore } from '../../store/article-draft-store';
-import { useArticleCategoryOptions } from '../../hooks/use-article-category-options';
 
 const props = defineProps<{ disabled: boolean }>();
 const store = useArticleDraftStore();
-const { items, loading, errorText, hasMore, search, loadMore, stop } = useArticleCategoryOptions();
+const categoryStore = useArticleCategoryStore();
 
 const titleLength = computed(() => countArticleCharacters(store.form.title));
 const summaryLength = computed(() => countArticleCharacters(store.form.summary));
 const options = computed(() => {
   const { categoryId } = store.form;
   const { categoryName } = store;
-  const list = items.value.map(item => ({ label: item.name, value: item.id }));
+  const list = categoryStore.options;
   if (categoryId && !list.some(item => item.value === categoryId)) {
     return [{ label: categoryName || '原分类', value: categoryId }, ...list];
   }
@@ -27,21 +27,8 @@ function selectCategory(value: string | null) {
   store.selectCategory(value, categoryName);
 }
 
-function handleScroll(event: Event) {
-  const element = event.currentTarget;
-  if (
-    element instanceof HTMLElement &&
-    hasMore.value &&
-    !errorText.value &&
-    element.scrollHeight - element.scrollTop - element.clientHeight < 48
-  )
-    void loadMore();
-}
-
-onMounted(() => {
-  void search('');
-});
-onBeforeUnmount(stop);
+onMounted(categoryStore.loadOptions);
+onBeforeUnmount(categoryStore.reset);
 </script>
 
 <template>
@@ -83,20 +70,15 @@ onBeforeUnmount(stop);
             :value="store.form.categoryId"
             aria-label="内容分类"
             :options="options"
-            :loading="loading"
+            :loading="categoryStore.loading"
             placeholder="选择分类或输入名称搜索"
-            remote
             filterable
             clearable
-            @search="search"
-            @scroll="handleScroll"
             @update:value="selectCategory"
           />
-          <div v-if="errorText || hasMore" class="mt-6px flex items-center gap-8px">
-            <NText v-if="errorText" type="error" role="status">{{ errorText }}</NText>
-            <NButton size="tiny" text :disabled="props.disabled" :loading="loading" @click="loadMore">
-              {{ errorText ? '重试加载' : '加载更多分类' }}
-            </NButton>
+          <div v-if="categoryStore.errorText" class="mt-6px flex items-center gap-8px">
+            <NText type="error" role="status">{{ categoryStore.errorText }}</NText>
+            <NButton size="tiny" text :disabled="props.disabled" @click="categoryStore.loadOptions">重试加载</NButton>
           </div>
         </div>
       </NFormItem>

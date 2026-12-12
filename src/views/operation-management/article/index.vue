@@ -5,7 +5,7 @@ import { NButton, NCard, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuth } from '@/hooks/business/auth';
 import type { ArticleViewTab } from '@/views/operation-management/article/typings';
-import { useArticleCategoryStore } from './store/article-category-store';
+import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
 import { useArticleDraftEntry } from './hooks/use-article-draft-entry';
 import ArticleDraftReplacementDialog from './components/article-draft-replacement-dialog.vue';
 import ArticleDrafts from './components/article-drafts.vue';

@@ -1,24 +1,21 @@
 import { ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import type { SelectOption } from 'naive-ui';
 import { fetchArticleCategoryOptions } from '@/service/api';
 
 /** 分类选项接口的单页条数，循环翻页直到后端返回没有下一页。 */
 const PAGE_SIZE = 100;
 
-/**
- * 文章管理页共享的分类选项。
- *
- * 文章列表与草稿两个面板的搜索区读取同一组选项，集中在此避免页面层层透传；
- * 页面挂载时加载、卸载时重置，在途请求由 generation 计数判定过期后丢弃。
- */
+type ArticleCategorySelectOption = { label: string; value: string };
+
+/** 供文章列表筛选和文章编辑共用的分类选项。 */
 export const useArticleCategoryStore = defineStore('article-category-store', () => {
-  const options = shallowRef<SelectOption[]>([]);
+  const options = shallowRef<ArticleCategorySelectOption[]>([]);
   const loading = ref(false);
   const errorText = ref<string | null>(null);
   let generation = 0;
+  let nextPage = 1;
 
-  /** 拉取全部分类选项；加载中重复调用直接复用当前请求。 */
+  /** 逐页加载分类选项；失败后保留已加载的选项，从失败页重试。 */
   async function loadOptions() {
     if (loading.value) return;
 
@@ -28,10 +25,8 @@ export const useArticleCategoryStore = defineStore('article-category-store', () 
     errorText.value = null;
 
     try {
-      let allOptions: SelectOption[] = [];
-
-      for (let page = 1; ; page += 1) {
-        const { error, data } = await fetchArticleCategoryOptions({ page, pageSize: PAGE_SIZE });
+      while (true) {
+        const { error, data } = await fetchArticleCategoryOptions({ page: nextPage, pageSize: PAGE_SIZE });
 
         if (generation !== current) return;
 
@@ -41,18 +36,18 @@ export const useArticleCategoryStore = defineStore('article-category-store', () 
           !Array.isArray(data.items) ||
           typeof data.hasNextPage !== 'boolean' ||
           (data.hasNextPage && !data.items.length) ||
-          data.items.some(item => !item || typeof item.id !== 'string' || typeof item.name !== 'string')
+          data.items.some(item => !item || typeof item.id !== 'string' || !item.id || typeof item.name !== 'string')
         ) {
           errorText.value = '未能加载分类选项，请重试。';
           return;
         }
 
-        allOptions = [...allOptions, ...data.items.map(({ id, name }) => ({ label: name, value: id }))];
-
-        if (!data.hasNextPage) break;
+        const previous = nextPage === 1 ? [] : options.value;
+        const merged = [...previous, ...data.items.map(({ id, name }) => ({ label: name, value: id }))];
+        options.value = [...new Map(merged.map(option => [option.value, option])).values()];
+        nextPage = data.hasNextPage ? nextPage + 1 : 1;
+        if (!data.hasNextPage) return;
       }
-
-      options.value = allOptions;
     } catch {
       if (generation === current) errorText.value = '未能加载分类选项，请重试。';
     } finally {
@@ -63,6 +58,7 @@ export const useArticleCategoryStore = defineStore('article-category-store', () 
   /** 离开页面时清空选项，并让在途请求的结果失效。 */
   function reset() {
     generation += 1;
+    nextPage = 1;
     options.value = [];
     loading.value = false;
     errorText.value = null;

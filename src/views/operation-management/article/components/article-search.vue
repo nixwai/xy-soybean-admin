@@ -2,12 +2,12 @@
 import { computed } from 'vue';
 import { NButton, NDatePicker, NForm, NFormItem, NGi, NGrid, NInput, NSelect, NSpace } from 'naive-ui';
 import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/article/typings';
+import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
 import {
   ARTICLE_STATUS_OPTIONS,
   ARTICLE_PUBLISHER_FILTER_MAX_LENGTH,
   ARTICLE_TITLE_FILTER_MAX_LENGTH
 } from '../config/constants';
-import { useArticleCategoryStore } from '../store/article-category-store';
 
 const props = defineProps<{ loading: boolean }>();
 const categoryStore = useArticleCategoryStore();

@@ -1,18 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import { useArticleCategoryOptions } from '@/views/operation-management/article-edit/hooks/use-article-category-options';
 import { useArticleCoverUpload } from '@/views/operation-management/article-edit/hooks/use-article-cover-upload';
 import { createArticleImageAdapter } from '@/views/operation-management/article-edit/hooks/use-article-image-adapter';
 import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
 
-const api = vi.hoisted(() => ({ fetchArticleCategoryOptions: vi.fn(), fetchArticleImageUpload: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn() }));
 vi.mock('@/service/api', () => api);
 
 const url = 'https://test.local/images/article/test.jpg';
 const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'test.jpg', { type: 'image/jpeg' });
 
-describe('编辑器图片和分类选项', () => {
+describe('编辑器图片上传', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.resetAllMocks();
@@ -58,32 +57,6 @@ describe('编辑器图片和分类选项', () => {
     expect(store.hasPendingUpload).toBe(false);
   });
 
-  it('分类跨页增量加载，远程筛选更换时丢弃过期响应', async () => {
-    const categories = useArticleCategoryOptions();
-    const first = { id: '1', name: '分类一' };
-    const second = { id: '2', name: '分类二' };
-    api.fetchArticleCategoryOptions.mockResolvedValueOnce({ data: { items: [first], total: 2 }, error: null });
-    await categories.search('分');
-    expect(categories.hasMore.value).toBe(true);
-    api.fetchArticleCategoryOptions.mockResolvedValueOnce({ data: { items: [second], total: 2 }, error: null });
-    await categories.loadMore();
-    expect(api.fetchArticleCategoryOptions).toHaveBeenLastCalledWith({ page: 2, pageSize: 30, name: '分' });
-    expect(categories.items.value).toEqual([first, second]);
-    expect(categories.hasMore.value).toBe(false);
-    let complete!: (data: unknown) => void;
-    api.fetchArticleCategoryOptions.mockReturnValueOnce(
-      new Promise(resolve => {
-        complete = resolve;
-      })
-    );
-    const old = categories.search('过期');
-    api.fetchArticleCategoryOptions.mockResolvedValueOnce({ data: { items: [second], total: 1 }, error: null });
-    await categories.search('二');
-    complete({ data: { items: [first], total: 1 }, error: null });
-    await old;
-    expect(categories.items.value).toEqual([second]);
-  });
-
   it('封面组件卸载后不应用迟到图片，上传状态立即解除', async () => {
     const store = useArticleDraftStore();
     const setForm = vi.spyOn(store, 'setForm');
@@ -99,24 +72,5 @@ describe('编辑器图片和分类选项', () => {
     await uploading;
     expect(setForm).not.toHaveBeenCalled();
     expect(upload.errorText.value).toBeNull();
-  });
-
-  it('分类选项停止后不重启查询，非法响应保留原选项并显示错误', async () => {
-    const categories = useArticleCategoryOptions();
-    api.fetchArticleCategoryOptions.mockResolvedValueOnce({
-      data: { items: [{ id: 'c1', name: '分类' }], total: 2 },
-      error: null
-    });
-    await categories.search('');
-    api.fetchArticleCategoryOptions.mockResolvedValueOnce({
-      data: { items: [{ id: null, name: '非法' }], total: 2 },
-      error: null
-    });
-    await categories.loadMore();
-    expect(categories.items.value).toEqual([{ id: 'c1', name: '分类' }]);
-    expect(categories.errorText.value).toBeTruthy();
-    categories.stop();
-    await categories.search('停止后');
-    expect(api.fetchArticleCategoryOptions).toHaveBeenCalledTimes(2);
   });
 });
