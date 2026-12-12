@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from '../../config/article-permissions';
-import ArticleStatus from '../article-status/article-status.vue';
+import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from '../config/article-permissions';
+import ArticleStatus from './article-status.vue';
 
 const props = defineProps<{
   hasDraft: boolean;

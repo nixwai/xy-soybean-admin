@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NTag } from 'naive-ui';
-import { isArticleImageUrl } from '../../utils/article-image-url';
-import { useArticleDraftStore } from '../../store/article-draft-store';
+import { isArticleImageUrl } from '../utils/article-image-url';
+import { useArticleDraftStore } from '../store/article-draft-store';
 
 const props = defineProps<{ safeHtml: string }>();
 const store = useArticleDraftStore();

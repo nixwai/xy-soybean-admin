@@ -3,9 +3,9 @@ import { computed, onBeforeUnmount, onMounted } from 'vue';
 import { NText } from 'naive-ui';
 import ArticleCategorySelect from '@/views/operation-management/components/article-category-select.vue';
 import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
-import { ARTICLE_SUMMARY_LIMIT, ARTICLE_TITLE_LIMIT } from '../../config/article-limits';
-import { countArticleCharacters } from '../../utils/article-validation';
-import { useArticleDraftStore } from '../../store/article-draft-store';
+import { ARTICLE_SUMMARY_LIMIT, ARTICLE_TITLE_LIMIT } from '../config/article-limits';
+import { countArticleCharacters } from '../utils/article-validation';
+import { useArticleDraftStore } from '../store/article-draft-store';
 
 const props = defineProps<{ disabled: boolean }>();
 const store = useArticleDraftStore();

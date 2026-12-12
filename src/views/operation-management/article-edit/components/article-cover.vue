@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
 import { NText } from 'naive-ui';
-import { isArticleImageUrl } from '../../utils/article-image-url';
-import { useArticleDraftStore } from '../../store/article-draft-store';
-import { useArticleCoverUpload } from '../../hooks/use-article-cover-upload';
+import { isArticleImageUrl } from '../utils/article-image-url';
+import { useArticleDraftStore } from '../store/article-draft-store';
+import { useArticleCoverUpload } from '../hooks/use-article-cover-upload';
 
 const props = defineProps<{ disabled: boolean }>();
 const store = useArticleDraftStore();

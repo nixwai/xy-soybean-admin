@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NTag, NText } from 'naive-ui';
-import { useArticleDraftStore } from '../../store/article-draft-store';
+import { useArticleDraftStore } from '../store/article-draft-store';
 
 const props = defineProps<{ working: boolean; autosavePaused: boolean }>();
 const store = useArticleDraftStore();

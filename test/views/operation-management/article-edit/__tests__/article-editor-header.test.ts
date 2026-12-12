@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compile, createRenderer, nextTick, reactive } from 'vue';
 import { parse } from 'vue/compiler-sfc';
 import { permission } from '@/directives/permission';
-import headerSource from '@/views/operation-management/article-edit/components/article-editor-header/article-editor-header.vue?raw';
+import headerSource from '@/views/operation-management/article-edit/components/article-editor-header.vue?raw';
 import {
   ARTICLE_EDIT_PERMISSIONS,
   ARTICLE_PUBLISH_PERMISSIONS

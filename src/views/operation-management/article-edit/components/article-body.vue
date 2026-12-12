@@ -3,7 +3,7 @@ import { NText } from 'naive-ui';
 import { Ckeditor } from '@ckeditor/ckeditor5-vue';
 import { ClassicEditor } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
-import { useArticleEditor } from '../../hooks/use-article-editor';
+import { useArticleEditor } from '../hooks/use-article-editor';
 
 const props = defineProps<{ disabled: boolean; initialHtml: string; visibleCharacters: number }>();
 const { config, errorText, failed, editorKey, initialData, bindEditor, reportFailure, restart } = useArticleEditor(
