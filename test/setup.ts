@@ -56,6 +56,8 @@ const windowStub = {
   $notification: { success: () => undefined }
 };
 
-globalThis.window = windowStub as unknown as Window & typeof globalThis;
-globalThis.localStorage = memoryLocalStorage;
-globalThis.sessionStorage = memorySessionStorage;
+if (typeof document === 'undefined') {
+  globalThis.window = windowStub as unknown as Window & typeof globalThis;
+  globalThis.localStorage = memoryLocalStorage;
+  globalThis.sessionStorage = memorySessionStorage;
+}

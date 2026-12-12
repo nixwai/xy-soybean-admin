@@ -43,10 +43,6 @@ onBeforeUnmount(categoryStore.reset);
       <NButton size="small" type="primary" :loading="pending" @click="create">新建文章</NButton>
     </template>
     <NSpace vertical :size="16">
-      <NAlert v-if="categoryStore.errorText" type="error">
-        {{ categoryStore.errorText }}
-        <NButton text class="ml-8px" @click="categoryStore.loadOptions">重试分类</NButton>
-      </NAlert>
       <ArticleViewTabs v-model="activeTab" @change="handleTabChange" />
       <div>
         <div v-show="activeTab === 'articles'">

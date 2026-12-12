@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { NButton, NDatePicker, NForm, NFormItem, NGi, NGrid, NInput, NSelect, NSpace } from 'naive-ui';
 import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/article/typings';
-import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
+import ArticleCategorySelect from '@/views/operation-management/components/article-category-select.vue';
 import {
   ARTICLE_STATUS_OPTIONS,
   ARTICLE_PUBLISHER_FILTER_MAX_LENGTH,
@@ -10,7 +10,6 @@ import {
 } from '../config/constants';
 
 const props = defineProps<{ loading: boolean }>();
-const categoryStore = useArticleCategoryStore();
 const query = defineModel<ArticleBasicSearchModel | ArticleListSearchModel>({ required: true });
 const emit = defineEmits<{ search: []; reset: [] }>();
 const advanced = computed(() => ('isOnline' in query.value ? query.value : null));
@@ -32,15 +31,7 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
       </NGi>
       <NGi span="24 s:12 m:6">
         <NFormItem label="分类">
-          <NSelect
-            v-model:value="query.categoryId"
-            :options="categoryStore.options"
-            :loading="categoryStore.loading"
-            :input-props="{ 'aria-label': '分类' }"
-            filterable
-            clearable
-            placeholder="全部分类"
-          />
+          <ArticleCategorySelect v-model:value="query.categoryId" label="分类" placeholder="全部分类" />
         </NFormItem>
       </NGi>
       <template v-if="advanced">

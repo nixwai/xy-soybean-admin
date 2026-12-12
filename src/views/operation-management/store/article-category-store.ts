@@ -22,7 +22,6 @@ export const useArticleCategoryStore = defineStore('article-category-store', () 
     generation += 1;
     const current = generation;
     loading.value = true;
-    errorText.value = null;
 
     try {
       while (true) {
@@ -30,15 +29,22 @@ export const useArticleCategoryStore = defineStore('article-category-store', () 
 
         if (generation !== current) return;
 
+        if (error) {
+          const { response } = error;
+          const message = response?.data?.message || response?.data?.msg;
+          errorText.value =
+            typeof message === 'string' && message.trim() ? message : '未能获取文章分类，请检查网络或稍后重试。';
+          return;
+        }
+
         if (
-          error ||
           !data ||
           !Array.isArray(data.items) ||
           typeof data.hasNextPage !== 'boolean' ||
           (data.hasNextPage && !data.items.length) ||
           data.items.some(item => !item || typeof item.id !== 'string' || !item.id || typeof item.name !== 'string')
         ) {
-          errorText.value = '未能加载分类选项，请重试。';
+          errorText.value = '文章分类数据不完整，请重试。';
           return;
         }
 
@@ -46,7 +52,10 @@ export const useArticleCategoryStore = defineStore('article-category-store', () 
         const merged = [...previous, ...data.items.map(({ id, name }) => ({ label: name, value: id }))];
         options.value = [...new Map(merged.map(option => [option.value, option])).values()];
         nextPage = data.hasNextPage ? nextPage + 1 : 1;
-        if (!data.hasNextPage) return;
+        if (!data.hasNextPage) {
+          errorText.value = null;
+          return;
+        }
       }
     } catch {
       if (generation === current) errorText.value = '未能加载分类选项，请重试。';
