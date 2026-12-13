@@ -4,7 +4,7 @@ import { NAlert } from 'naive-ui';
 import { ARTICLE_EDIT_PERMISSIONS } from '../../config/article-permissions';
 import { useArticleDraftStore } from '../../store/article-draft-store';
 
-const props = defineProps<{ loading: boolean; disabled: boolean }>();
+const props = defineProps<{ disabled: boolean }>();
 const emit = defineEmits<{ reload: [] }>();
 const store = useArticleDraftStore();
 const showCopy = ref(false);
@@ -47,7 +47,6 @@ function reload() {
         size="small"
         secondary
         type="warning"
-        :loading="props.loading"
         :disabled="props.disabled"
         @click="showReload = true"
       >

@@ -28,7 +28,6 @@ const store = useArticleDraftStore();
 const route = useRoute();
 const router = useRouter();
 const { hasAuth } = useAuth();
-/** 编辑和发布资格同时用于请求前检查与控件禁用。 */
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
 const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
 const navigationIssue = ref<string | null>(null);
@@ -44,7 +43,6 @@ const { canSave, save, waitForSave } = useArticleDraftSave({
 });
 const publisher = useArticlePublish({
   save,
-  canPublish: () => canPublish.value && !loading.value,
   invalidReason: () => publishIssue.value,
   onPublished: () => {
     window.$message?.success('文章发布成功');
@@ -59,17 +57,19 @@ const leave = useArticleLeave({
   canSave: () => canSave('leave')
 });
 const { show: showLeave, leaving, trying: savingToLeave } = leave;
-const fieldsDisabled = computed(() => !canEdit.value || loading.value || leaving.value || store.isFormLocked);
+const fieldsDisabled = computed(() => !canEdit.value || leaving.value || store.isFormLocked);
 /** 页头显示的自动保存暂停状态，与表单是否有改动无关。 */
 const autosavePaused = computed(() => leaving.value || !canSave('auto'));
 const autosave = useArticleAutosave(() => {
   if (!leaving.value) void save('auto');
 });
 
-const { open: openPublishConfirmation, close: closePublishConfirmation } = useArticlePublishConfirmation({
-  disabled: computed(() => !canPublish.value || fieldsDisabled.value || store.hasPendingUpload),
+const { open: openPublishConfirmation } = useArticlePublishConfirmation({
+  disabled: computed(
+    () => loading.value || !canPublish.value || leaving.value || store.isFormLocked || store.hasPendingUpload
+  ),
   issue: publishIssue,
-  onConfirm: confirmPublish
+  onConfirm: () => void publisher.publish()
 });
 
 const draftId = computed(() => getArticleDraftId(route.query.draftId));
@@ -97,18 +97,12 @@ async function returnToList() {
   }
 }
 
-/** 离开处理期间不接受新的发布确认。 */
-function confirmPublish() {
-  if (!leaving.value) void publisher.publish();
-}
-
 useArticleLeaveGuard({
   request: leave.request,
   finishNavigation: leave.finishNavigation,
   beforeUnload: leave.beforeUnload,
   isPublished: () => stage.value === 'published'
 });
-watch(() => store.session, closePublishConfirmation, { flush: 'sync' });
 watch(draftId, id => {
   if (route.name === 'operation-management_article-edit') void loadRoute(id);
 });
@@ -125,96 +119,100 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-1360px">
-    <ArticleEditorHeader
-      :has-draft="Boolean(store.draft)"
-      :autosave-paused="autosavePaused"
-      :back-disabled="leaving || store.isPublishBlocked"
-      :save-disabled="!canSaveDraft || leaving || !store.isDirty"
-      :saving="store.isSaving"
-      :show-publish="stage === 'idle'"
-      :publish-disabled="!canPublish || !canSaveDraft || leaving"
-      :publishing="publishing"
-      @back="returnToList"
-      @save="save('manual')"
-      @publish="openPublishConfirmation"
-    />
+  <NSpin :show="loading" :aria-busy="loading" class="mx-auto w-full max-w-1360px" description="正在加载文章草稿">
+    <!-- 加载时同时阻止指针与键盘操作，不卸载原表单。 -->
+    <div :inert.prop="loading" :class="{ 'min-h-192px': loading }">
+      <ArticleEditorHeader
+        :has-draft="Boolean(store.draft)"
+        :autosave-paused="autosavePaused"
+        :back-disabled="leaving || store.isPublishBlocked"
+        :save-disabled="!canSaveDraft || leaving || !store.isDirty"
+        :saving="store.isSaving"
+        :show-publish="stage === 'idle'"
+        :publish-disabled="!canPublish || !canSaveDraft || leaving"
+        :publishing="publishing"
+        @back="returnToList"
+        @save="save('manual')"
+        @publish="openPublishConfirmation"
+      />
 
-    <NAlert v-if="navigationIssue" type="error" class="mb-12px">{{ navigationIssue }}</NAlert>
-    <NAlert v-if="errorText" type="error" class="mb-12px">
-      {{ errorText }}
-      <NButton
-        v-show="draftId && !store.draft"
-        v-permission.all="ARTICLE_EDIT_PERMISSIONS"
-        size="small"
-        class="ml-10px"
-        @click="loadRoute(draftId)"
-      >
-        重试加载
-      </NButton>
-    </NAlert>
-    <NAlert v-if="store.draft && !canEdit" type="warning" class="mb-12px">
-      当前账号无法编辑草稿，自动保存已停止。
-    </NAlert>
-    <NSpin v-if="!store.draft && loading" class="my-48px block" aria-label="正在加载文章草稿" />
-    <template v-if="store.draft">
-      <div v-if="store.saveIssue || draftIssue || publishMessage || stage === 'published'" class="mb-12px grid gap-8px">
-        <ArticleDraftConflict
-          :loading="loading"
-          :disabled="fieldsDisabled || store.hasPendingUpload || store.isSaving"
-          @reload="handleReload"
-        />
-        <NAlert v-if="draftIssue && !store.hasPendingUpload" type="warning">{{ draftIssue }}</NAlert>
-        <NAlert v-if="stage === 'uncertain'" type="warning" title="发布结果尚未确认">
-          {{ publishMessage }}
-          <NButton
-            v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
-            class="ml-10px"
-            size="small"
-            secondary
-            type="warning"
-            :loading="publishing"
-            :disabled="!canPublish || leaving"
-            @click="publisher.retry()"
-          >
-            重试同一次发布
-          </NButton>
-        </NAlert>
-        <NAlert v-else-if="stage === 'idle' && publishMessage" type="error">{{ publishMessage }}</NAlert>
-        <NAlert v-else-if="stage === 'published'" type="success">文章已发布，可以返回文章列表。</NAlert>
-      </div>
-      <div :key="store.session" class="grid grid-cols-[minmax(0,1fr)_minmax(300px,34%)] items-start gap-24px">
-        <section class="min-w-0 grid grid-cols-[minmax(0,1fr)] gap-12px" aria-label="编辑内容">
-          <ArticleBasics :disabled="fieldsDisabled" />
-          <ArticleCover :disabled="fieldsDisabled" />
-          <ArticleBody
-            :disabled="fieldsDisabled"
-            :initial-html="body.html"
-            :visible-characters="body.visibleCharacters"
+      <NAlert v-if="navigationIssue" type="error" class="mb-12px">{{ navigationIssue }}</NAlert>
+      <NAlert v-if="errorText" type="error" class="mb-12px">
+        {{ errorText }}
+        <NButton
+          v-show="draftId && !store.draft"
+          v-permission.all="ARTICLE_EDIT_PERMISSIONS"
+          size="small"
+          class="ml-10px"
+          @click="loadRoute(draftId)"
+        >
+          重试加载
+        </NButton>
+      </NAlert>
+      <NAlert v-if="store.draft && !canEdit" type="warning" class="mb-12px">
+        当前账号无法编辑草稿，自动保存已停止。
+      </NAlert>
+      <template v-if="store.draft">
+        <div
+          v-if="store.saveIssue || draftIssue || publishMessage || stage === 'published'"
+          class="mb-12px grid gap-8px"
+        >
+          <ArticleDraftConflict
+            :disabled="fieldsDisabled || store.hasPendingUpload || store.isSaving"
+            @reload="handleReload"
           />
-        </section>
-        <ArticlePreview :safe-html="body.html" />
-      </div>
-    </template>
+          <NAlert v-if="draftIssue && !store.hasPendingUpload" type="warning">{{ draftIssue }}</NAlert>
+          <NAlert v-if="stage === 'uncertain'" type="warning" title="发布结果尚未确认">
+            {{ publishMessage }}
+            <NButton
+              v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
+              class="ml-10px"
+              size="small"
+              secondary
+              type="warning"
+              :loading="publishing"
+              :disabled="!canPublish || leaving"
+              @click="publisher.retry()"
+            >
+              重试同一次发布
+            </NButton>
+          </NAlert>
+          <NAlert v-else-if="stage === 'idle' && publishMessage" type="error">{{ publishMessage }}</NAlert>
+          <NAlert v-else-if="stage === 'published'" type="success">文章已发布，可以返回文章列表。</NAlert>
+        </div>
+        <div :key="store.session" class="grid grid-cols-[minmax(0,1fr)_minmax(300px,34%)] items-start gap-24px">
+          <section class="min-w-0 grid grid-cols-[minmax(0,1fr)] gap-12px" aria-label="编辑内容">
+            <ArticleBasics :disabled="fieldsDisabled" />
+            <ArticleCover :disabled="fieldsDisabled" />
+            <ArticleBody
+              :disabled="fieldsDisabled"
+              :initial-html="body.html"
+              :visible-characters="body.visibleCharacters"
+            />
+          </section>
+          <ArticlePreview :safe-html="body.html" />
+        </div>
+      </template>
 
-    <ArticlePublishConflictDialog
-      :show="stage === 'conflict'"
-      :busy="publishing"
-      :message="publishMessage"
-      :version="onlineVersion"
-      @confirm="publisher.confirmOverwrite"
-      @refresh="publisher.refreshOnlineVersion"
-      @cancel="publisher.cancelConflict"
-    />
-    <ArticleLeaveDialog
-      :show="showLeave"
-      :saving="savingToLeave"
-      :can-save="canSave('leave')"
-      :issue="store.saveIssue?.message ?? draftIssue"
-      :publish-uncertain="stage === 'uncertain'"
-      @save="leave.saveAndLeave"
-      @discard="leave.discard"
-      @cancel="leave.cancel"
-    />
-  </div>
+      <ArticlePublishConflictDialog
+        :show="stage === 'conflict'"
+        :busy="publishing"
+        :message="publishMessage"
+        :version="onlineVersion"
+        @confirm="publisher.confirmOverwrite"
+        @refresh="publisher.refreshOnlineVersion"
+        @cancel="publisher.cancelConflict"
+      />
+      <ArticleLeaveDialog
+        :show="showLeave"
+        :saving="savingToLeave"
+        :can-save="canSave('leave')"
+        :issue="store.saveIssue?.message ?? draftIssue"
+        :publish-uncertain="stage === 'uncertain'"
+        @save="leave.saveAndLeave"
+        @discard="leave.discard"
+        @cancel="leave.cancel"
+      />
+    </div>
+  </NSpin>
 </template>

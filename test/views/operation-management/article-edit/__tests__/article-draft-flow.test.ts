@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useArticleAutosave } from '@/views/operation-management/article-edit/hooks/use-article-autosave';
@@ -51,18 +52,24 @@ function deferred<T>() {
 }
 
 function setup() {
-  const access = { edit: true, publish: true, issue: null as string | null };
+  const access = reactive({ edit: true, publish: true, issue: null as string | null });
+  const loading = ref(false);
+  hasAuth.mockImplementation((codes: readonly string[]) =>
+    codes.includes(PERMISSION_CODE.ARTICLE_PUBLISH) ? access.publish : access.edit
+  );
   const store = useArticleDraftStore();
   store.openDraft(initial);
-  const here = useArticleDraftSave({ canEdit: () => access.edit, invalidReason: () => access.issue });
+  const here = useArticleDraftSave({
+    canEdit: () => access.edit && !loading.value,
+    invalidReason: () => access.issue
+  });
   const onPublished = vi.fn();
   const publisher = useArticlePublish({
     save: here.save,
-    canPublish: () => access.publish,
     invalidReason: () => access.issue,
     onPublished
   });
-  return { store, access, ...here, publisher, onPublished };
+  return { store, access, loading, ...here, publisher, onPublished };
 }
 
 const published = ok({ articleId: 'article-1', versionId: 'published-1', version: 3 });
@@ -252,6 +259,30 @@ describe('文章草稿保存和发布', () => {
     expect(await publisher.publish()).toBe(false);
     finish();
     expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
+    expect(api.fetchArticlePublish).not.toHaveBeenCalled();
+  });
+
+  it('重载时不发起发布，保存期间撤权时不继续提交发布', async () => {
+    const { store, access, loading, publisher } = setup();
+    store.setForm({ title: '准备发布' });
+    loading.value = true;
+    expect(publisher).not.toHaveProperty('canPublish');
+    expect(await publisher.publish()).toBe(false);
+    expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
+    expect(api.fetchArticlePublish).not.toHaveBeenCalled();
+
+    loading.value = false;
+    expect(hasAuth).toHaveBeenCalledWith(
+      [PERMISSION_CODE.ARTICLE_READ, PERMISSION_CODE.ARTICLE_EDIT, PERMISSION_CODE.ARTICLE_PUBLISH],
+      'all'
+    );
+    const saving = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
+    api.fetchArticleDraftSave.mockReturnValueOnce(saving.promise);
+    const publishing = publisher.publish();
+    expect(api.fetchArticleDraftSave).toHaveBeenCalledTimes(1);
+    access.publish = false;
+    saving.resolve(ok({ ...initial, title: '准备发布', revision: 8 }));
+    expect(await publishing).toBe(false);
     expect(api.fetchArticlePublish).not.toHaveBeenCalled();
   });
 

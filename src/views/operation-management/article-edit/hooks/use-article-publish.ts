@@ -1,13 +1,14 @@
-import { getCurrentScope, onScopeDispose } from 'vue';
+import { computed, getCurrentScope, onScopeDispose } from 'vue';
 import { storeToRefs } from 'pinia';
 import { fetchArticleDetail, fetchArticlePublish } from '@/service/api';
+import { useAuth } from '@/hooks/business/auth';
 import type { ArticleSaveSource } from '@/views/operation-management/article-edit/typings';
+import { ARTICLE_PUBLISH_PERMISSIONS } from '../config/article-permissions';
 import { getArticleRequestError } from '../utils/article-error';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
 interface PublishOptions {
   save: (source: ArticleSaveSource) => Promise<boolean>;
-  canPublish: () => boolean;
   invalidReason: () => string | null;
   onPublished: (result: Api.Article.PublishResponse) => void;
 }
@@ -27,7 +28,9 @@ function isPublishResponse(data: Api.Article.PublishResponse | null): data is Ap
 }
 
 /** 冻结待发布内容，处理线上版本确认及结果不明时的原请求重试。 */
-export function useArticlePublish({ save, canPublish, invalidReason, onPublished }: PublishOptions) {
+export function useArticlePublish({ save, invalidReason, onPublished }: PublishOptions) {
+  const { hasAuth } = useAuth();
+  const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
   const store = useArticleDraftStore();
   const { publishStage: stage, isPublishing: busy, publishMessage: message, onlineVersion } = storeToRefs(store);
   /** 当前发布上下文的标记，用于排除已作废的发布结果。 */
@@ -110,7 +113,7 @@ export function useArticlePublish({ save, canPublish, invalidReason, onPublished
     if (
       busy.value ||
       stage.value !== 'idle' ||
-      !canPublish() ||
+      !canPublish.value ||
       !store.draft ||
       store.hasPendingUpload ||
       store.saveIssue?.kind === 'conflict'
@@ -123,7 +126,7 @@ export function useArticlePublish({ save, canPublish, invalidReason, onPublished
     store.setPublishState({ busy: true });
     try {
       if (!(await save('publish')) || store.session !== session || current !== generation) return false;
-      if (!store.draft || store.isDirty || store.hasPendingUpload || !canPublish()) return false;
+      if (!store.draft || store.isDirty || store.hasPendingUpload || !canPublish.value) return false;
       const { id, revision, baseVersionId } = store.draft;
       pending = { id, revision, expectedCurrentVersionId: baseVersionId };
       return await submit(pending, session, current);
@@ -145,7 +148,7 @@ export function useArticlePublish({ save, canPublish, invalidReason, onPublished
 
   /** 重试尚未确认的同一次发布，不重新保存草稿。 */
   function retry() {
-    if (busy.value || stage.value !== 'uncertain' || !pending || !canPublish()) return Promise.resolve(false);
+    if (busy.value || stage.value !== 'uncertain' || !pending || !canPublish.value) return Promise.resolve(false);
     return retryAttempt(pending);
   }
 
@@ -154,7 +157,7 @@ export function useArticlePublish({ save, canPublish, invalidReason, onPublished
     if (
       busy.value ||
       stage.value !== 'conflict' ||
-      !canPublish() ||
+      !canPublish.value ||
       !pending ||
       onlineVersion.value?.currentVersionId !== versionId
     )
@@ -165,7 +168,7 @@ export function useArticlePublish({ save, canPublish, invalidReason, onPublished
   }
 
   async function refreshOnlineVersion() {
-    if (busy.value || stage.value !== 'conflict' || !pending || !canPublish()) return false;
+    if (busy.value || stage.value !== 'conflict' || !pending || !canPublish.value) return false;
     const { session } = store;
     const current = generation;
     store.setPublishState({ busy: true });

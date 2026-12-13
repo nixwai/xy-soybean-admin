@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createApp, defineComponent, h, KeepAlive, nextTick, ref } from 'vue';
+import { createPinia } from 'pinia';
 import {
   NButton,
   NDialogProvider,
@@ -13,6 +14,7 @@ import { permission } from '@/directives/permission';
 import AppProvider from '@/components/common/app-provider.vue';
 import ArticlePublishConflictDialog from '@/views/operation-management/article-edit/components/article-dialogs/article-publish-conflict-dialog.vue';
 import { useArticlePublishConfirmation } from '@/views/operation-management/article-edit/hooks/use-article-publish-confirmation';
+import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
 import { useArticleDraftEntry } from '@/views/operation-management/article/hooks/use-article-draft-entry';
 import { useAssetFolderDelete } from '@/views/operation-management/asset/components/asset-folder-panel/hooks/use-asset-folder-delete';
 import type { AssetTreeOption } from '@/views/operation-management/asset/typings';
@@ -48,6 +50,7 @@ function mountModalOwner<T>(setup: () => T, cached = false) {
   document.body.append(root);
   const renderOwner = () => (visible.value ? h(Owner) : null);
   const app = createApp(() => h(AppProvider, null, () => (cached ? h(KeepAlive, null, renderOwner) : renderOwner())));
+  app.use(createPinia());
   app.component('NLoadingBarProvider', NLoadingBarProvider);
   app.component('NDialogProvider', NDialogProvider);
   app.component('NNotificationProvider', NNotificationProvider);
@@ -202,11 +205,22 @@ describe('按需创建的确认弹窗', () => {
     clickButton('确认发布');
     expect(publish).toHaveBeenCalledTimes(1);
     await expectModalClosed('确认发布文章？');
+  });
 
+  it('草稿会话切换时立即作废旧弹窗的发布确认', async () => {
+    const publish = vi.fn();
+    const { owner } = mountModalOwner(() => ({
+      ...useArticlePublishConfirmation({ disabled: ref(false), issue: ref(null), onConfirm: publish }),
+      store: useArticleDraftStore()
+    }));
     owner.open();
-    owner.close();
+    await nextTick();
+    expect(findButton('确认发布')?.disabled).toBe(false);
+
+    owner.store.reset();
+    clickButton('确认发布');
+    expect(publish).not.toHaveBeenCalled();
     await expectModalClosed('确认发布文章？');
-    expect(publish).toHaveBeenCalledTimes(1);
   });
 
   it('发布冲突弹窗独立检查权限，打开后撤权立即禁用刷新', async () => {
