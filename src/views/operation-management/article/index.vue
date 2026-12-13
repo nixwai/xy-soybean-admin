@@ -7,7 +7,6 @@ import { useAuth } from '@/hooks/business/auth';
 import type { ArticleViewTab } from '@/views/operation-management/article/typings';
 import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
 import { useArticleDraftEntry } from './hooks/use-article-draft-entry';
-import ArticleDraftReplacementDialog from './components/article-draft-replacement-dialog.vue';
 import ArticleDrafts from './components/article-drafts.vue';
 import ArticleHistoryDrawer from './components/article-history-drawer.vue';
 import ArticleList from './components/article-list.vue';
@@ -21,10 +20,8 @@ const activeTab = ref<ArticleViewTab>('articles');
 // 草稿面板首次被访问后才挂载，避免进入页面就发起草稿列表请求
 const draftsVisited = ref(false);
 const articleHistoryDrawerRef = useTemplateRef('articleHistoryDrawerRef');
-const articleDraftReplacementDialogRef = useTemplateRef('articleDraftReplacementDialogRef');
 const { create, open, resume, pending, invalidate } = useArticleDraftEntry(
   draftId => router.push({ name: editorRoute, query: { draftId } }),
-  () => articleDraftReplacementDialogRef.value?.confirm() ?? Promise.resolve(null),
   () => hasAuth(PERMISSION_CODE.ARTICLE_EDIT)
 );
 
@@ -53,7 +50,6 @@ onBeforeUnmount(categoryStore.reset);
         </div>
       </div>
     </NSpace>
-    <ArticleDraftReplacementDialog ref="articleDraftReplacementDialogRef" />
     <ArticleHistoryDrawer
       ref="articleHistoryDrawerRef"
       :entry-pending="pending"

@@ -3,9 +3,9 @@ import { onMounted, useTemplateRef } from 'vue';
 import { NButton, NCard, NDropdown, NEmpty, NSpace, NSpin, NSwitch, NTree } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAssetFolderContextMenu } from './hooks/use-asset-folder-context-menu';
+import { useAssetFolderDelete } from './hooks/use-asset-folder-delete';
 import { useAssetFolderTree } from './hooks/use-asset-folder-tree';
 import AssetFolderSearch from './components/asset-folder-search.vue';
-import FolderDeleteModal from './components/folder-delete-modal.vue';
 import FolderFormModal from './components/folder-form-modal.vue';
 
 defineOptions({
@@ -27,16 +27,16 @@ const {
 const { closeContextMenu, contextMenu, contextOptions, contextTarget, nodeProps } = useAssetFolderContextMenu();
 
 const folderFormModalRef = useTemplateRef('folderFormModalRef');
-const folderDeleteModalRef = useTemplateRef('folderDeleteModalRef');
+const { open: openFolderDelete } = useAssetFolderDelete({ onSuccess: loadTree });
 
-/** 右键菜单动作分派，节点是否可操作由各动作流程判断。 */
+/** 分派右键菜单动作，删除仅接受文件夹节点。 */
 function handleContextMenuSelect(key: string | number) {
   closeContextMenu();
   const target = contextTarget.value;
   if (!target) return;
   if (key === 'create') folderFormModalRef.value?.openCreate(target);
   else if (key === 'rename') folderFormModalRef.value?.openRename(target);
-  else if (key === 'delete') folderDeleteModalRef.value?.open(target);
+  else if (key === 'delete' && target.nodeType === 'folder') openFolderDelete(target);
 }
 
 /** 顶层新建入口：全部视图手动指定拥有者，个人视图默认当前账号。 */
@@ -108,5 +108,4 @@ onMounted(() => void loadTree());
   />
 
   <FolderFormModal ref="folderFormModalRef" @success="loadTree" />
-  <FolderDeleteModal ref="folderDeleteModalRef" @success="loadTree" />
 </template>

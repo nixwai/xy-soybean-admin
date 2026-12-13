@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
+import type { VNode } from 'vue';
+import type { ModalOptions } from 'naive-ui';
 import ts from 'typescript';
 import { useArticleDraftEntry } from '@/views/operation-management/article/hooks/use-article-draft-entry';
 
@@ -9,6 +11,7 @@ const { createDraft, openDraft, resetDraft } = vi.hoisted(() => ({
   openDraft: vi.fn(),
   resetDraft: vi.fn()
 }));
+vi.mock('naive-ui', () => ({ NButton: 'button' }));
 vi.mock('@/service/api', () => ({
   fetchArticleDraftCreate: createDraft,
   fetchArticleDraftOpen: openDraft,
@@ -19,13 +22,21 @@ const draft = { id: 'd1', revision: 3 };
 
 function setup(confirmed = false) {
   const navigate = vi.fn().mockResolvedValue(undefined);
-  const confirmReplacement = vi.fn().mockResolvedValue(confirmed);
-  return { ...useArticleDraftEntry(navigate, confirmReplacement), navigate, confirmReplacement };
+  const confirmReplacement = vi.fn((options: ModalOptions) => {
+    queueMicrotask(() => {
+      const actions = options.action?.() as VNode[];
+      actions[confirmed ? 2 : 1]?.props?.onClick();
+    });
+    return { key: 'replacement', destroy: () => options.onAfterLeave?.() };
+  });
+  window.$modal = { create: confirmReplacement, destroyAll: vi.fn() };
+  return { ...useArticleDraftEntry(navigate), navigate, confirmReplacement };
 }
 
 describe('进入文章编辑', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    delete window.$modal;
   });
 
   it('创建期间忽略重复点击，成功后才用后端草稿 ID 跳转', async () => {
@@ -84,13 +95,13 @@ describe('进入文章编辑', () => {
 
   it('选择继续原草稿时不替换内容，替换冲突则保留当前界面', async () => {
     const cancelled = setup(false);
-    const confirmed = setup(true);
     openDraft.mockResolvedValue({ data: { draft, replacementRequired: true }, error: null });
 
     await cancelled.open('a1', 'v1');
     expect(resetDraft).not.toHaveBeenCalled();
     expect(cancelled.navigate).toHaveBeenCalledExactlyOnceWith('d1');
 
+    const confirmed = setup(true);
     resetDraft.mockResolvedValueOnce({ data: null, error: { response: { data: { code: 40902 } } } });
     await confirmed.open('a1', 'v1');
     expect(confirmed.navigate).not.toHaveBeenCalled();
@@ -123,8 +134,9 @@ describe('进入文章编辑', () => {
   it('权限在打开请求期间失效，不再重置草稿或跳转', async () => {
     let permitted = true;
     const navigate = vi.fn();
-    const confirmation = vi.fn().mockResolvedValue(true);
-    const entry = useArticleDraftEntry(navigate, confirmation, () => permitted);
+    const confirmation = vi.fn();
+    window.$modal = { create: confirmation, destroyAll: vi.fn() };
+    const entry = useArticleDraftEntry(navigate, () => permitted);
     const response = Promise.withResolvers<{
       data: { draft: typeof draft; replacementRequired: boolean };
       error: null;

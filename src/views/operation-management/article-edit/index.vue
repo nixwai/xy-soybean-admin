@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NAlert, NSpin } from 'naive-ui';
 import { useAuth } from '@/hooks/business/auth';
@@ -14,13 +14,13 @@ import { useArticleDraftSave } from './hooks/use-article-draft-save';
 import { useArticleLeave } from './hooks/use-article-leave';
 import { useArticleLeaveGuard } from './hooks/use-article-leave-guard';
 import { useArticlePublish } from './hooks/use-article-publish';
+import { useArticlePublishConfirmation } from './hooks/use-article-publish-confirmation';
 import ArticleBasics from './components/article-basics.vue';
 import ArticleBody from './components/article-body.vue';
 import ArticleCover from './components/article-cover.vue';
 import ArticleDraftConflict from './components/article-dialogs/article-draft-conflict.vue';
 import ArticleLeaveDialog from './components/article-dialogs/article-leave-dialog.vue';
 import ArticlePublishConflictDialog from './components/article-dialogs/article-publish-conflict-dialog.vue';
-import ArticlePublishDialog from './components/article-dialogs/article-publish-dialog.vue';
 import ArticleEditorHeader from './components/article-editor-header.vue';
 import ArticlePreview from './components/article-preview.vue';
 
@@ -31,7 +31,6 @@ const { hasAuth } = useAuth();
 /** 编辑和发布资格同时用于请求前检查与控件禁用。 */
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
 const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
-const articlePublishDialogRef = useTemplateRef('articlePublishDialogRef');
 const navigationIssue = ref<string | null>(null);
 const bodyHtml = computed(() => store.form.bodyHtml);
 /** 只在正文或已登记图片变化时重新分析富文本。 */
@@ -65,6 +64,12 @@ const fieldsDisabled = computed(() => !canEdit.value || loading.value || leaving
 const autosavePaused = computed(() => leaving.value || !canSave('auto'));
 const autosave = useArticleAutosave(() => {
   if (!leaving.value) void save('auto');
+});
+
+const { open: openPublishConfirmation, close: closePublishConfirmation } = useArticlePublishConfirmation({
+  disabled: computed(() => !canPublish.value || fieldsDisabled.value || store.hasPendingUpload),
+  issue: publishIssue,
+  onConfirm: confirmPublish
 });
 
 const draftId = computed(() => getArticleDraftId(route.query.draftId));
@@ -103,6 +108,7 @@ useArticleLeaveGuard({
   beforeUnload: leave.beforeUnload,
   isPublished: () => stage.value === 'published'
 });
+watch(() => store.session, closePublishConfirmation, { flush: 'sync' });
 watch(draftId, id => {
   if (route.name === 'operation-management_article-edit') void loadRoute(id);
 });
@@ -131,7 +137,7 @@ onBeforeUnmount(() => {
       :publishing="publishing"
       @back="returnToList"
       @save="save('manual')"
-      @publish="articlePublishDialogRef?.open()"
+      @publish="openPublishConfirmation"
     />
 
     <NAlert v-if="navigationIssue" type="error" class="mb-12px">{{ navigationIssue }}</NAlert>
@@ -191,13 +197,6 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <ArticlePublishDialog
-      :key="store.session"
-      ref="articlePublishDialogRef"
-      :issue="publishIssue"
-      :disabled="!canPublish || fieldsDisabled || store.hasPendingUpload"
-      @confirm="confirmPublish"
-    />
     <ArticlePublishConflictDialog
       :show="stage === 'conflict'"
       :busy="publishing"

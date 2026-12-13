@@ -1,5 +1,10 @@
-import { getCurrentScope, onScopeDispose, ref } from 'vue';
+import { getCurrentInstance, getCurrentScope, h, nextTick, onActivated, onDeactivated, onScopeDispose, ref } from 'vue';
+import { NButton } from 'naive-ui';
+import type { ModalReactive } from 'naive-ui';
 import { fetchArticleDraftCreate, fetchArticleDraftOpen, fetchArticleDraftReset } from '@/service/api';
+
+type DraftReplacementChoice = boolean | null;
+type ResolveChoice = (choice: DraftReplacementChoice) => void;
 
 function isDraftTarget(data: Api.Article.Draft | null | undefined): data is Api.Article.Draft {
   return Boolean(
@@ -8,18 +13,17 @@ function isDraftTarget(data: Api.Article.Draft | null | undefined): data is Api.
 }
 
 /** 取得要编辑的草稿；创建、打开、重置未成功时保留原页面。 */
-export function useArticleDraftEntry(
-  navigate: (draftId: string) => unknown,
-  confirmReplacement: () => Promise<boolean | null>,
-  canEnter: () => boolean = () => true
-) {
+export function useArticleDraftEntry(navigate: (draftId: string) => unknown, canEnter: () => boolean = () => true) {
   const pending = ref(false);
   let active = true;
   let generation = 0;
+  let pendingReplacement: ResolveChoice | undefined;
+  let replacementDialog: ModalReactive | undefined;
 
-  /** 作废旧入口响应，保留后台已经确认的草稿。 */
+  /** 作废旧入口响应并取消待确认的替换，不改动已保存的草稿。 */
   function invalidate() {
     generation += 1;
+    if (pendingReplacement) chooseReplacement(pendingReplacement, null);
     pending.value = false;
   }
 
@@ -29,6 +33,54 @@ export function useArticleDraftEntry(
   }
 
   if (getCurrentScope()) onScopeDispose(stop);
+  if (getCurrentInstance()) {
+    onActivated(() => {
+      active = true;
+    });
+    onDeactivated(stop);
+  }
+
+  function settleReplacement(resolve: ResolveChoice, choice: DraftReplacementChoice) {
+    if (pendingReplacement !== resolve) return false;
+    pendingReplacement = undefined;
+    resolve(choice);
+    return true;
+  }
+
+  function chooseReplacement(resolve: ResolveChoice, choice: DraftReplacementChoice) {
+    if (settleReplacement(resolve, choice) && replacementDialog) void nextTick(replacementDialog.destroy);
+  }
+
+  /** 替换确认未退场时忽略新请求；关闭或取消返回 null。 */
+  function confirmReplacement() {
+    const modal = window.$modal;
+    if (replacementDialog || !modal) return Promise.resolve(null);
+
+    return new Promise<DraftReplacementChoice>(resolve => {
+      pendingReplacement = resolve;
+      replacementDialog = modal.create({
+        preset: 'dialog',
+        type: 'warning',
+        title: '这篇文章已有草稿',
+        maskClosable: false,
+        content: '使用选中的历史版本将替换当前草稿内容，已发布版本不受影响。也可以保留并继续编辑原草稿。',
+        action: () => [
+          h(NButton, { onClick: () => chooseReplacement(resolve, null) }, () => '取消'),
+          h(NButton, { onClick: () => chooseReplacement(resolve, false) }, () => '继续原草稿'),
+          h(NButton, { type: 'warning', onClick: () => chooseReplacement(resolve, true) }, () => '替换草稿')
+        ],
+        onUpdateShow(visible) {
+          if (!visible) settleReplacement(resolve, null);
+        },
+        onBeforeLeave() {
+          settleReplacement(resolve, null);
+        },
+        onAfterLeave() {
+          replacementDialog = undefined;
+        }
+      });
+    });
+  }
 
   // 多个入口共用同一个锁，避免重复创建或并发切换草稿。
   async function enter(resolveDraftId: (isCurrent: () => boolean) => Promise<string | undefined> | string) {
