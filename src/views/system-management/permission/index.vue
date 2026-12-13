@@ -7,21 +7,16 @@ import { filterPermissionGroups } from './utils/permission-filter';
 import PermissionCatalog from './components/permission-catalog.vue';
 import PermissionSearchForm from './components/permission-search-form.vue';
 
-const { permissionLoading, permissionGroups, loadPermissionCatalog } = usePermissionCatalog();
+const { permissionLoading, permissionGroups, permissionErrorText, loadPermissionCatalog } = usePermissionCatalog();
 const query = reactive(createDefaultPermissionQuery());
 const appliedQuery = ref(createDefaultPermissionQuery());
-const filteredGroups = computed(() => filterPermissionGroups(permissionGroups.value, appliedQuery.value));
+const filteredGroups = computed(() => filterPermissionGroups(permissionGroups.value ?? [], appliedQuery.value));
 const categoryOptions = computed(() =>
-  permissionGroups.value.map(group => ({ label: group.categoryName, value: group.category }))
+  (permissionGroups.value ?? []).map(group => ({ label: group.categoryName, value: group.category }))
 );
 const filteredPermissionTotal = computed(() =>
   filteredGroups.value.reduce((total, group) => total + group.permissions.length, 0)
 );
-
-/** 拉取完整权限目录，权限启停成功后由子组件触发再次刷新。 */
-async function load() {
-  await loadPermissionCatalog();
-}
 
 /** 权限目录筛选由前端完成，避免重复请求完整目录。 */
 function search() {
@@ -35,7 +30,7 @@ function reset() {
   appliedQuery.value = defaults;
 }
 
-onMounted(load);
+onMounted(loadPermissionCatalog);
 </script>
 
 <template>
@@ -54,13 +49,14 @@ onMounted(load);
       <template #header-extra>
         <NSpace :size="8" align="center">
           <span class="text-13px text-#666">共 {{ filteredPermissionTotal }} 项权限</span>
-          <NButton size="small" :loading="permissionLoading" @click="load">刷新</NButton>
+          <NButton size="small" :loading="permissionLoading" @click="loadPermissionCatalog">刷新</NButton>
         </NSpace>
       </template>
+      <NAlert v-if="permissionErrorText" type="error" class="mb-16px">{{ permissionErrorText }}</NAlert>
       <NAlert type="info" :bordered="false" class="mb-16px">
         权限目录由后端代码注册，此处只能启用或停用；受保护权限仅根管理员可用，不可分配权限不会出现在角色授权列表中。
       </NAlert>
-      <PermissionCatalog :groups="filteredGroups" :loading="permissionLoading" @success="load" />
+      <PermissionCatalog :groups="filteredGroups" :loading="permissionLoading" @success="loadPermissionCatalog" />
     </NCard>
   </NSpace>
 </template>

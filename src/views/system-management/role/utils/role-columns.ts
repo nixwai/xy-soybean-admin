@@ -6,6 +6,7 @@ import type { DataTableColumns } from 'naive-ui';
 interface RoleColumnHandlers {
   /** 正在提交启停请求的角色 ID。 */
   pendingStatusId: Ref<string>;
+  permissionAssignDisabled: boolean;
   onEdit: (row: ApiManagement.Role) => void;
   onPermissionAssign: (row: ApiManagement.Role) => void;
   onDelete: (row: ApiManagement.Role) => void | Promise<void>;
@@ -83,7 +84,13 @@ export function createRoleColumns(handlers: RoleColumnHandlers): DataTableColumn
       render: row =>
         h(
           NButton,
-          { size: 'small', text: true, type: 'primary', onClick: () => handlers.onPermissionAssign(row) },
+          {
+            size: 'small',
+            text: true,
+            type: 'primary',
+            disabled: handlers.permissionAssignDisabled,
+            onClick: () => handlers.onPermissionAssign(row)
+          },
           { default: () => `${row.permissionIds.length} 项` }
         )
     },
@@ -117,7 +124,12 @@ export function createRoleColumns(handlers: RoleColumnHandlers): DataTableColumn
               ),
               h(
                 NButton,
-                { size: 'small', secondary: true, onClick: () => handlers.onPermissionAssign(row) },
+                {
+                  size: 'small',
+                  secondary: true,
+                  disabled: handlers.permissionAssignDisabled,
+                  onClick: () => handlers.onPermissionAssign(row)
+                },
                 { default: () => '权限' }
               ),
               row.isProtected

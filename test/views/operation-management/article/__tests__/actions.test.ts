@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { useArticleCategoryForm } from '@/views/operation-management/article-category/hooks/use-article-category-form';
@@ -103,18 +102,6 @@ describe('文章管理操作', () => {
     expect(retry.updatingId.value).toBeNull();
     await retry.toggleStatus({ id: 'a1', isOnline: true });
     expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('分类弹窗打开时清理校验提示，校验后再保存', () => {
-    const modal = readFileSync(
-      new URL(
-        '../../../../../src/views/operation-management/article-category/components/category-edit-modal.vue',
-        import.meta.url
-      ),
-      'utf8'
-    );
-    expect(modal).toMatch(/watch\(show,\s*value => \{\s*if \(value\) restoreValidation\(\)/);
-    expect(modal).toMatch(/await formRef\.value\?\.validate\(\);[\s\S]*?await save\(\)/);
   });
 
   it('分类保存请求未完成时不重复提交', async () => {

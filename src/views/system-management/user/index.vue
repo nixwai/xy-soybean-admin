@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
-import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
+import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchUserList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
@@ -12,7 +12,7 @@ import { useUserStatus } from './hooks/use-user-status';
 import UserSearchForm from './components/user-search-form.vue';
 
 const { hasAuth } = useAuth();
-const { query, items, loading, pagination, load, search, reset } = usePaginatedList(fetchUserList, {
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchUserList, {
   createQuery: createDefaultUserQuery,
   toFilters: toUserFilters
 });
@@ -39,6 +39,7 @@ onMounted(load);
       <template #header-extra>
         <NButton size="small" :loading="loading" @click="load">刷新</NButton>
       </template>
+      <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
       <NDataTable
         remote
         size="small"

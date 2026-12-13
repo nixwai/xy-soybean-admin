@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from 'vue';
-import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
+import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { fetchAdminList } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
@@ -16,7 +16,7 @@ import AdminRoleModal from './components/admin-role-modal.vue';
 import AdminSearchForm from './components/admin-search-form.vue';
 
 const authStore = useAuthStore();
-const { query, items, loading, pagination, load, search, reset } = usePaginatedList(fetchAdminList, {
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchAdminList, {
   createQuery: createDefaultAdminQuery,
   toFilters: toAdminFilters
 });
@@ -62,6 +62,7 @@ onMounted(refresh);
           <NButton size="small" type="primary" @click="adminFormModalRef?.openCreate()">新增管理员</NButton>
         </NSpace>
       </template>
+      <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
       <NDataTable
         remote
         size="small"

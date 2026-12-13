@@ -158,14 +158,14 @@ describe('素材图片查询与展示工具', () => {
     });
   });
 
-  it('搜索接口失败时保留原列表并返回失败', async () => {
+  it('搜索接口返回失败响应时保留原列表并设置错误提示', async () => {
     fetchAssetImageSearch.mockResolvedValueOnce({ data: null, error: {} });
-    const { items, load } = useAssetImageQuery();
+    const { errorText, items, load } = useAssetImageQuery();
     items.value = [{ id: 'stale' } as never];
 
-    const success = await load({ node: folderNode, scopeAll: false, keyword: 'logo' });
+    await load({ node: folderNode, scopeAll: false, keyword: 'logo' });
 
-    expect(success).toBe(false);
+    expect(errorText.value).toBe('请稍后重试或调整搜索条件。');
     expect(items.value).toEqual([{ id: 'stale' }]);
   });
 
