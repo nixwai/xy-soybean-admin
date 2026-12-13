@@ -22,8 +22,7 @@ const lastSave = computed(() => {
 const state = computed(() => {
   if (props.working) return { label: '发布处理中', type: 'info' as const };
   if (store.isSaving) return { label: '保存中…', type: 'info' as const };
-  if (store.saveIssue)
-    return { label: store.saveIssue.kind === 'conflict' ? '草稿修订冲突' : '保存失败', type: 'error' as const };
+  if (store.saveIssue) return { label: store.hasDraftConflict ? '草稿修订冲突' : '保存失败', type: 'error' as const };
   if (store.hasPendingUpload) return { label: '图片上传中', type: 'info' as const };
   if (store.isDirty) return { label: '有未保存修改', type: 'warning' as const };
   return { label: '已保存', type: 'success' as const };

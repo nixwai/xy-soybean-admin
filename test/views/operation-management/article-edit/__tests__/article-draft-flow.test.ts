@@ -1,7 +1,9 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { PERMISSION_CODE } from '@/constants/permission';
+import { ARTICLE_TITLE_LIMIT } from '@/views/operation-management/article-edit/config/article-limits';
 import { useArticleAutosave } from '@/views/operation-management/article-edit/hooks/use-article-autosave';
 import { useArticleDraftLoad } from '@/views/operation-management/article-edit/hooks/use-article-draft-load';
 import { useArticleDraftSave } from '@/views/operation-management/article-edit/hooks/use-article-draft-save';
@@ -19,6 +21,7 @@ const { hasAuth } = vi.hoisted(() => ({ hasAuth: vi.fn() }));
 vi.mock('@/service/api', () => api);
 vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
 
+const overlongTitle = '长'.repeat(ARTICLE_TITLE_LIMIT + 1);
 const initial: Api.Article.Draft = {
   id: 'draft-1',
   articleId: 'article-1',
@@ -52,17 +55,16 @@ function deferred<T>() {
 }
 
 function setup() {
-  const access = reactive({ edit: true, publish: true, issue: null as string | null });
+  const access = reactive({ edit: true, publish: true });
   hasAuth.mockImplementation((codes: readonly string[]) =>
     codes.includes(PERMISSION_CODE.ARTICLE_PUBLISH) ? access.publish : access.edit
   );
   const store = useArticleDraftStore();
   store.openDraft(initial);
-  const here = useArticleDraftSave({ invalidReason: () => access.issue });
+  const here = useArticleDraftSave();
   const onPublished = vi.fn();
   const publisher = useArticlePublish({
     save: here.save,
-    invalidReason: () => access.issue,
     onPublished
   });
   return { store, access, ...here, publisher, onPublished };
@@ -81,6 +83,36 @@ describe('文章草稿保存和发布', () => {
     hasAuth.mockReturnValue(true);
   });
   afterEach(() => vi.useRealTimers());
+
+  it('正文分析独立缓存，校验随表单和已登记图片更新', () => {
+    const { store } = setup();
+    const initialBody = store.body;
+    expect(initialBody.visibleCharacters).toBe(4);
+    expect(store.draftIssue).toBeNull();
+    expect(store.publishIssue).toBeNull();
+
+    store.setForm({ title: '', summary: '仅修改摘要' });
+    expect(store.body).toBe(initialBody);
+    expect(store.draftIssue).toBeNull();
+    expect(store.publishIssue).toBe('请填写文章标题');
+    store.setSaving(true);
+    expect(store.body).toBe(initialBody);
+    store.setSaving(false);
+
+    const url = 'https://test.local/images/article/new.jpg';
+    store.setForm({ bodyHtml: `<p>正文</p><img src="${url}">` });
+    const unregisteredBody = store.body;
+    expect(unregisteredBody).not.toBe(initialBody);
+    expect(unregisteredBody.html).not.toContain(url);
+    expect(store.draftIssue).toContain('未上传或无效的图片');
+    expect(store.publishIssue).toBe(store.draftIssue);
+
+    store.rememberImage(url, store.session);
+    expect(store.body).not.toBe(unregisteredBody);
+    expect(store.body.html).toContain(url);
+    expect(store.draftIssue).toBeNull();
+    expect(store.publishIssue).toBe('请填写文章标题');
+  });
 
   it('在途保存只确认提交的快照；下一次保存串行携带新版 revision 和全表单', async () => {
     const { store, save } = setup();
@@ -189,9 +221,9 @@ describe('文章草稿保存和发布', () => {
     access.edit = false;
     expect(canSave('leave')).toBe(false);
     access.edit = true;
-    access.issue = '正文太长';
+    store.setForm({ title: overlongTitle });
     expect(canSave('manual')).toBe(false);
-    access.issue = null;
+    store.setForm({ title: initial.title });
     const finish = store.beginUpload();
     expect(canSave('manual')).toBe(false);
     finish();
@@ -219,7 +251,7 @@ describe('文章草稿保存和发布', () => {
   });
 
   it('串行等待后重新检查内容，校验条件改变时不提交后续保存', async () => {
-    const { store, access, save, canSave } = setup();
+    const { store, save, canSave } = setup();
     const response = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
     api.fetchArticleDraftSave.mockReturnValueOnce(response.promise);
     store.setForm({ title: '本次保存' });
@@ -228,7 +260,7 @@ describe('文章草稿保存和发布', () => {
     const second = save('manual');
     expect(canSave('manual')).toBe(true);
 
-    access.issue = '修改后的内容不满足保存条件';
+    store.setForm({ title: overlongTitle });
     response.resolve(ok({ ...initial, title: '本次保存', revision: 8 }));
     expect(await first).toBe(true);
     expect(await second).toBe(false);
@@ -245,10 +277,10 @@ describe('文章草稿保存和发布', () => {
     expect(await publisher.publish()).toBe(false);
     access.edit = true;
     access.publish = true;
-    access.issue = '正文太长';
+    store.setForm({ title: overlongTitle });
     expect(await save('manual')).toBe(false);
     expect(await publisher.publish()).toBe(false);
-    access.issue = null;
+    store.setForm({ title: initial.title });
     const finish = store.beginUpload();
     expect(await save('auto')).toBe(false);
     expect(await save('manual')).toBe(false);

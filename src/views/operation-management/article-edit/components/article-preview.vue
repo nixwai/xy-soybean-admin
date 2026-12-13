@@ -2,7 +2,6 @@
 import { NTag } from 'naive-ui';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
-const props = defineProps<{ safeHtml: string }>();
 const store = useArticleDraftStore();
 </script>
 
@@ -28,7 +27,7 @@ const store = useArticleDraftStore();
             />
             <p v-if="store.form.summary" class="phone-summary">{{ store.form.summary }}</p>
             <!-- eslint-disable-next-line vue/no-v-html -->
-            <div v-if="props.safeHtml" class="ck-content phone-body" v-html="props.safeHtml"></div>
+            <div v-if="store.body.html" class="ck-content phone-body" v-html="store.body.html"></div>
             <p v-else class="phone-placeholder">正文将在这里显示</p>
           </article>
         </div>

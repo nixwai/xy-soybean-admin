@@ -54,7 +54,7 @@ export function useArticleDraftLoad() {
 
   /** 重载当前草稿；未成功前保留本地表单。 */
   function reload() {
-    if (loading.value || store.isSaving || store.hasPendingUpload || store.isFormLocked) return Promise.resolve(false);
+    if (loading.value || store.isDraftReloadBlocked) return Promise.resolve(false);
     return load(store.draft?.id ?? null);
   }
 

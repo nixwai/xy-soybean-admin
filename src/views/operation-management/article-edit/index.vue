@@ -5,8 +5,6 @@ import { NAlert, NSpin } from 'naive-ui';
 import { useAuth } from '@/hooks/business/auth';
 import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from './config/article-permissions';
 import { getArticleDraftId } from './utils/article-draft';
-import { analyzeArticleHtml } from './utils/article-html';
-import { getDraftValidationIssue, getPublishRequiredIssue } from './utils/article-validation';
 import { useArticleDraftStore } from './store/article-draft-store';
 import { useArticleAutosave } from './hooks/use-article-autosave';
 import { useArticleDraftLoad } from './hooks/use-article-draft-load';
@@ -31,16 +29,10 @@ const { hasAuth } = useAuth();
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
 const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
 const navigationIssue = ref<string | null>(null);
-const bodyHtml = computed(() => store.form.bodyHtml);
-/** 只在正文或已登记图片变化时重新分析富文本。 */
-const body = computed(() => analyzeArticleHtml(bodyHtml.value, store.uploadedImages));
-const draftIssue = computed(() => getDraftValidationIssue(store.form, body.value));
-const publishIssue = computed(() => draftIssue.value ?? getPublishRequiredIssue(store.form, body.value));
 const { loading, errorText, open, reload } = useArticleDraftLoad();
-const { canSave, save, waitForSave } = useArticleDraftSave({ invalidReason: () => draftIssue.value });
+const { canSave, save, waitForSave } = useArticleDraftSave();
 const publisher = useArticlePublish({
   save,
-  invalidReason: () => publishIssue.value,
   onPublished: () => {
     window.$message?.success('文章发布成功');
     void returnToList();
@@ -65,7 +57,6 @@ const { open: openPublishConfirmation } = useArticlePublishConfirmation({
   disabled: computed(
     () => loading.value || !canPublish.value || leaving.value || store.isFormLocked || store.hasPendingUpload
   ),
-  issue: publishIssue,
   onConfirm: () => void publisher.publish()
 });
 
@@ -151,14 +142,11 @@ onBeforeUnmount(() => {
       </NAlert>
       <template v-if="store.draft">
         <div
-          v-if="store.saveIssue || draftIssue || publishMessage || stage === 'published'"
+          v-if="store.saveIssue || store.draftIssue || publishMessage || stage === 'published'"
           class="mb-12px grid gap-8px"
         >
-          <ArticleDraftConflict
-            :disabled="fieldsDisabled || store.hasPendingUpload || store.isSaving"
-            @reload="handleReload"
-          />
-          <NAlert v-if="draftIssue && !store.hasPendingUpload" type="warning">{{ draftIssue }}</NAlert>
+          <ArticleDraftConflict :disabled="!canEdit || leaving || store.isDraftReloadBlocked" @reload="handleReload" />
+          <NAlert v-if="store.draftIssue && !store.hasPendingUpload" type="warning">{{ store.draftIssue }}</NAlert>
           <NAlert v-if="stage === 'uncertain'" type="warning" title="发布结果尚未确认">
             {{ publishMessage }}
             <NButton
@@ -181,13 +169,9 @@ onBeforeUnmount(() => {
           <section class="min-w-0 grid grid-cols-[minmax(0,1fr)] gap-12px" aria-label="编辑内容">
             <ArticleBasics :disabled="fieldsDisabled" />
             <ArticleCover :disabled="fieldsDisabled" />
-            <ArticleBody
-              :disabled="fieldsDisabled"
-              :initial-html="body.html"
-              :visible-characters="body.visibleCharacters"
-            />
+            <ArticleBody :disabled="fieldsDisabled" />
           </section>
-          <ArticlePreview :safe-html="body.html" />
+          <ArticlePreview />
         </div>
       </template>
 
@@ -204,8 +188,6 @@ onBeforeUnmount(() => {
         :show="showLeave"
         :saving="savingToLeave"
         :can-save="canSave('leave')"
-        :issue="store.saveIssue?.message ?? draftIssue"
-        :publish-uncertain="stage === 'uncertain'"
         @save="leave.saveAndLeave"
         @discard="leave.discard"
         @cancel="leave.cancel"

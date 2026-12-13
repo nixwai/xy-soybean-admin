@@ -6,14 +6,10 @@ import { isArticleDraft } from '../utils/article-draft';
 import { getArticleRequestError } from '../utils/article-error';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
-interface SaveOptions {
-  invalidReason: () => string | null;
-}
-
 const saveFailedText = '保存草稿失败，本页修改仍然保留，请重试。';
 
 /** 串行保存全表单，并只确认该次请求对应的内容快照。 */
-export function useArticleDraftSave({ invalidReason }: SaveOptions) {
+export function useArticleDraftSave() {
   const { hasAuth } = useAuth();
   const canEdit = () => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all');
   const store = useArticleDraftStore();
@@ -21,14 +17,14 @@ export function useArticleDraftSave({ invalidReason }: SaveOptions) {
   let active: { session: number; result: Promise<boolean> } | null = null;
 
   function canAttemptSave(source: ArticleSaveSource) {
-    if (!store.draft || !canEdit() || store.hasPendingUpload || store.saveIssue?.kind === 'conflict') return false;
+    if (!store.draft || !canEdit() || store.hasPendingUpload || store.hasDraftConflict) return false;
     if (store.isFormLocked && source !== 'publish') return false;
     return source !== 'auto' || !store.saveIssue;
   }
 
   /** 判断当前来源是否允许保存，实际提交仍以排队结束后的状态为准。 */
   function canSave(source: ArticleSaveSource) {
-    return canAttemptSave(source) && !invalidReason();
+    return canAttemptSave(source) && !store.draftIssue;
   }
 
   async function perform(payload: Api.Article.DraftSaveRequest, session: number) {
@@ -59,7 +55,7 @@ export function useArticleDraftSave({ invalidReason }: SaveOptions) {
       if (store.session !== session || !canAttemptSave(source)) return false;
     }
 
-    if (invalidReason()) return false;
+    if (store.draftIssue) return false;
     if (!store.isDirty) return true;
     const payload = store.snapshot();
     if (!payload) return false;

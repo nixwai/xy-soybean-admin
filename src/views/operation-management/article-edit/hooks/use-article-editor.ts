@@ -5,7 +5,7 @@ import { useArticleDraftStore } from '../store/article-draft-store';
 import { useArticleEditorImages } from './use-article-editor-images';
 
 /** 维护正文编辑器实例及当前上传会话，不让旧实例修改新草稿。 */
-export function useArticleEditor(initialHtml: () => string) {
+export function useArticleEditor() {
   const store = useArticleDraftStore();
   const session = store.session;
   const errorText = ref<string | null>(null);
@@ -13,7 +13,7 @@ export function useArticleEditor(initialHtml: () => string) {
   const editorKey = ref(0);
   const editor = shallowRef<ClassicEditor | null>(null);
   /** 仅用于初始化或重开的正文快照，输入时不回灌编辑器。 */
-  const initialData = ref(initialHtml());
+  const initialData = ref(store.body.html);
   let active = true;
   const isCurrent = () => active && store.session === session;
   const config = createArticleEditorConfig([
@@ -57,7 +57,7 @@ export function useArticleEditor(initialHtml: () => string) {
   function restart() {
     if (!isCurrent()) return;
     editor.value = null;
-    initialData.value = initialHtml();
+    initialData.value = store.body.html;
     errorText.value = null;
     failed.value = false;
     editorKey.value += 1;

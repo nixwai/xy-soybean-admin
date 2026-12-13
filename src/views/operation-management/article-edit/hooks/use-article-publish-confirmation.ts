@@ -5,12 +5,11 @@ import { useArticleDraftStore } from '../store/article-draft-store';
 
 interface ArticlePublishConfirmationOptions {
   disabled: Readonly<Ref<boolean>>;
-  issue: Readonly<Ref<string | null>>;
   onConfirm: () => void;
 }
 
 /** 显示发布确认，仅在具备权限且没有校验问题时执行发布。 */
-export function useArticlePublishConfirmation({ disabled, issue, onConfirm }: ArticlePublishConfirmationOptions) {
+export function useArticlePublishConfirmation({ disabled, onConfirm }: ArticlePublishConfirmationOptions) {
   const store = useArticleDraftStore();
   let dismiss: (() => void) | undefined;
 
@@ -25,12 +24,12 @@ export function useArticlePublishConfirmation({ disabled, issue, onConfirm }: Ar
       preset: 'dialog',
       title: '确认发布文章？',
       maskClosable: false,
-      content: () => h('p', issue.value ?? '将先保存本页修改，再把草稿发布为文章的最新版本。'),
+      content: () => h('p', store.publishIssue ?? '将先保存本页修改，再把草稿发布为文章的最新版本。'),
       action: () => [
         h(NButton, { onClick: closeDialog }, () => '再检查一下'),
         h(
           NButton,
-          { type: 'primary', disabled: disabled.value || Boolean(issue.value), onClick: confirm },
+          { type: 'primary', disabled: disabled.value || Boolean(store.publishIssue), onClick: confirm },
           () => '确认发布'
         )
       ],
@@ -53,7 +52,7 @@ export function useArticlePublishConfirmation({ disabled, issue, onConfirm }: Ar
     }
 
     function confirm() {
-      if (dismissed || disabled.value || issue.value) return;
+      if (dismissed || disabled.value || store.publishIssue) return;
       closeDialog();
       onConfirm();
     }

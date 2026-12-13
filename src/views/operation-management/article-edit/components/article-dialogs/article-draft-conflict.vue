@@ -29,9 +29,9 @@ function reload() {
 </script>
 
 <template>
-  <NAlert v-if="store.saveIssue" :type="store.saveIssue.kind === 'conflict' ? 'warning' : 'error'">
+  <NAlert v-if="store.saveIssue" :type="store.hasDraftConflict ? 'warning' : 'error'">
     {{ store.saveIssue.message }}
-    <div v-if="store.saveIssue.kind === 'conflict'" class="mt-10px flex flex-wrap gap-8px">
+    <div v-if="store.hasDraftConflict" class="mt-10px flex flex-wrap gap-8px">
       <NButton
         size="small"
         secondary

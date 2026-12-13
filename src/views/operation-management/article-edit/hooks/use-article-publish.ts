@@ -9,7 +9,6 @@ import { useArticleDraftStore } from '../store/article-draft-store';
 
 interface PublishOptions {
   save: (source: ArticleSaveSource) => Promise<boolean>;
-  invalidReason: () => string | null;
   onPublished: (result: Api.Article.PublishResponse) => void;
 }
 
@@ -28,7 +27,7 @@ function isPublishResponse(data: Api.Article.PublishResponse | null): data is Ap
 }
 
 /** 冻结待发布内容，处理线上版本确认及结果不明时的原请求重试。 */
-export function useArticlePublish({ save, invalidReason, onPublished }: PublishOptions) {
+export function useArticlePublish({ save, onPublished }: PublishOptions) {
   const { hasAuth } = useAuth();
   const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
   const store = useArticleDraftStore();
@@ -116,10 +115,10 @@ export function useArticlePublish({ save, invalidReason, onPublished }: PublishO
       !canPublish.value ||
       !store.draft ||
       store.hasPendingUpload ||
-      store.saveIssue?.kind === 'conflict'
+      store.hasDraftConflict
     )
       return false;
-    store.setPublishState({ message: invalidReason() });
+    store.setPublishState({ message: store.publishIssue });
     if (message.value) return false;
     const { session } = store;
     const current = generation;

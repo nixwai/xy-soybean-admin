@@ -93,6 +93,23 @@ function mountDraftEntry(cached = false) {
   return mountModalOwner(useArticleDraftEntry, cached);
 }
 
+const storedBodyImage = '<img src="https://test.local/images/article/body.jpg">';
+const publishableDraft: Api.Article.Draft = {
+  id: 'draft-1',
+  articleId: null,
+  sourceVersionId: null,
+  baseVersionId: null,
+  revision: 1,
+  title: '测试文章',
+  summary: '',
+  categoryId: 'category-1',
+  categoryName: '测试分类',
+  coverUrl: 'https://test.local/images/article/cover.jpg',
+  bodyHtml: `<p>正文</p>${storedBodyImage}`,
+  createdAt: '2025-01-01T00:00:00.000Z',
+  updatedAt: '2025-01-01T00:00:00.000Z'
+};
+
 describe('按需创建的确认弹窗', () => {
   it('页面可直接通过全局弹窗实例打开提示', async () => {
     const { owner: modal } = mountModalOwner(() => window.$modal);
@@ -187,39 +204,75 @@ describe('按需创建的确认弹窗', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('发布前实时检查问题和权限，关闭后才执行有效确认', async () => {
+  it('发布确认实时校验草稿内容，并独立响应禁用状态', async () => {
     const disabled = ref(false);
-    const issue = ref<string | null>('请填写标题');
     const publish = vi.fn();
-    const { owner } = mountModalOwner(() => useArticlePublishConfirmation({ disabled, issue, onConfirm: publish }));
+    const { owner } = mountModalOwner(() => {
+      const store = useArticleDraftStore();
+      store.openDraft({ ...publishableDraft, title: '' });
+      return { ...useArticlePublishConfirmation({ disabled, onConfirm: publish }), store };
+    });
+    const label = '确认发布';
     owner.open();
     await nextTick();
-    expect(document.body.textContent).toContain('请填写标题');
-    expect(findButton('确认发布')?.disabled).toBe(true);
-    issue.value = null;
+    expect(document.body.textContent).toContain('请填写文章标题');
+    expect(findButton(label)?.disabled).toBe(true);
+
+    owner.store.setForm({ title: publishableDraft.title });
+    await nextTick();
+    expect(findButton(label)?.disabled).toBe(false);
+
+    // 表单已失效但按钮尚未重绘时，也不能发布。
+    owner.store.setForm({ bodyHtml: '<p>正文</p><img src="https://test.local/images/article/unregistered.jpg">' });
+    clickButton(label);
+    expect(publish).not.toHaveBeenCalled();
+    await nextTick();
+    expect(document.body.textContent).toContain('正文包含未上传或无效的图片');
+    expect(findButton(label)?.disabled).toBe(true);
+
+    owner.store.setForm({ bodyHtml: storedBodyImage });
+    await nextTick();
+    expect(document.body.textContent).toContain('请填写含有可见文字的文章正文');
+    expect(findButton(label)?.disabled).toBe(true);
+
+    owner.store.setForm({ bodyHtml: publishableDraft.bodyHtml });
     disabled.value = true;
     await nextTick();
-    expect(findButton('确认发布')?.disabled).toBe(true);
+    expect(document.body.textContent).toContain('将先保存本页修改');
+    expect(findButton(label)?.disabled).toBe(true);
+    clickButton(label);
+    expect(publish).not.toHaveBeenCalled();
+
     disabled.value = false;
     await nextTick();
-    clickButton('确认发布');
+    expect(findButton(label)?.disabled).toBe(false);
+    clickButton(label);
+    clickButton(label);
     expect(publish).toHaveBeenCalledTimes(1);
     await expectModalClosed('确认发布文章？');
   });
 
-  it('草稿会话切换时立即作废旧弹窗的发布确认', async () => {
+  it('切换到另一份有效草稿时立即作废旧弹窗的发布确认', async () => {
     const publish = vi.fn();
-    const { owner } = mountModalOwner(() => ({
-      ...useArticlePublishConfirmation({ disabled: ref(false), issue: ref(null), onConfirm: publish }),
-      store: useArticleDraftStore()
-    }));
+    const { owner } = mountModalOwner(() => {
+      const store = useArticleDraftStore();
+      store.openDraft(publishableDraft);
+      return { ...useArticlePublishConfirmation({ disabled: ref(false), onConfirm: publish }), store };
+    });
     owner.open();
     await nextTick();
     expect(findButton('确认发布')?.disabled).toBe(false);
 
-    owner.store.reset();
+    owner.store.openDraft({ ...publishableDraft, id: 'draft-2' });
     clickButton('确认发布');
     expect(publish).not.toHaveBeenCalled();
+    await expectModalClosed('确认发布文章？');
+
+    owner.open();
+    await nextTick();
+    expect(findButton('确认发布')?.disabled).toBe(false);
+    clickButton('确认发布');
+    expect(publish).toHaveBeenCalledTimes(1);
     await expectModalClosed('确认发布文章？');
   });
 

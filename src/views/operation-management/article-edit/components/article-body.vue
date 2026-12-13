@@ -3,12 +3,12 @@ import { NText } from 'naive-ui';
 import { Ckeditor } from '@ckeditor/ckeditor5-vue';
 import { ClassicEditor } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
+import { useArticleDraftStore } from '../store/article-draft-store';
 import { useArticleEditor } from '../hooks/use-article-editor';
 
-const props = defineProps<{ disabled: boolean; initialHtml: string; visibleCharacters: number }>();
-const { config, errorText, failed, editorKey, initialData, bindEditor, reportFailure, restart } = useArticleEditor(
-  () => props.initialHtml
-);
+const props = defineProps<{ disabled: boolean }>();
+const store = useArticleDraftStore();
+const { config, errorText, failed, editorKey, initialData, bindEditor, reportFailure, restart } = useArticleEditor();
 </script>
 
 <template>
@@ -25,7 +25,7 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
       @error="reportFailure"
     />
     <div class="mt-10px flex flex-wrap items-center justify-between gap-6px">
-      <NText depth="3" class="text-12px">{{ props.visibleCharacters }} 字</NText>
+      <NText depth="3" class="text-12px">{{ store.body.visibleCharacters }} 字</NText>
       <NText depth="3" class="text-12px">使用工具栏或拖入文件上传正文图片</NText>
     </div>
     <div v-if="errorText" class="mt-10px flex items-center gap-12px" role="status">

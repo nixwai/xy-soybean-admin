@@ -5,8 +5,9 @@ import type {
   ArticlePublishState,
   ArticleSaveIssue
 } from '@/views/operation-management/article-edit/typings';
-import { readStoredArticleImages } from '../utils/article-html';
+import { analyzeArticleHtml, readStoredArticleImages } from '../utils/article-html';
 import { isArticleImageUrl } from '../utils/article-image-url';
+import { getDraftValidationIssue, getPublishRequiredIssue } from '../utils/article-validation';
 
 interface ArticleDraftState {
   draft: Api.Article.Draft | null;
@@ -47,8 +48,22 @@ function createState(session: number): ArticleDraftState {
 /** 保有当前草稿的唯一表单、修订及发布会话；消费方读取 getter、调用动作更新。 */
 export const useArticleDraftStore = defineStore('article-edit-draft', () => {
   const state = shallowRef<ArticleDraftState>(createState(0));
+  const draftForm = computed<Readonly<ArticleForm>>(() => state.value.form);
+  const uploadedImages = computed(() => state.value.uploadedImages);
+  const rawBodyHtml = computed(() => draftForm.value.bodyHtml);
+  /** 仅在正文或已登记图片变化时重新分析富文本。 */
+  const body = computed(() => analyzeArticleHtml(rawBodyHtml.value, uploadedImages.value));
+  const draftIssue = computed(() => getDraftValidationIssue(draftForm.value, body.value));
+  const publishIssue = computed(() => draftIssue.value ?? getPublishRequiredIssue(draftForm.value, body.value));
+
   /** 冻结正在发布、待确认或已发布的草稿。 */
   const isFormLocked = computed(() => state.value.publish.busy || state.value.publish.stage !== 'idle');
+  const isSaving = computed(() => state.value.isSaving);
+  const saveIssue = computed(() => state.value.saveIssue);
+  const hasDraftConflict = computed(() => saveIssue.value?.kind === 'conflict');
+  const hasPendingUpload = computed(() => state.value.pendingUploads > 0);
+  /** 有在途写入或发布锁时不能替换当前草稿。 */
+  const isDraftReloadBlocked = computed(() => isSaving.value || hasPendingUpload.value || isFormLocked.value);
   /** 以最后一次已确认的提交快照为基线，不以服务器归一化后的字段为准。 */
   const isDirty = computed(() => {
     const { form, baseline } = state.value;
@@ -155,18 +170,23 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
   return {
     state,
     draft: computed(() => state.value.draft),
-    form: computed<Readonly<ArticleForm>>(() => state.value.form),
+    form: draftForm,
+    body,
+    draftIssue,
+    publishIssue,
     categoryName: computed(() => state.value.categoryName),
     /** 封面展示地址；非法原值保留在表单中供校验。 */
     displayCoverUrl: computed(() => {
       const { coverUrl } = state.value.form;
       return isArticleImageUrl(coverUrl) ? coverUrl : null;
     }),
-    uploadedImages: computed(() => state.value.uploadedImages),
+    uploadedImages,
     session: computed(() => state.value.session),
     isFormLocked,
-    isSaving: computed(() => state.value.isSaving),
-    saveIssue: computed(() => state.value.saveIssue),
+    isSaving,
+    saveIssue,
+    hasDraftConflict,
+    isDraftReloadBlocked,
     publishStage: computed(() => state.value.publish.stage),
     isPublishing: computed(() => state.value.publish.busy),
     publishMessage: computed(() => state.value.publish.message),
@@ -178,7 +198,7 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
         state.value.publish.stage === 'conflict'
     ),
     hasUnconfirmedPublish: computed(() => state.value.publish.stage === 'uncertain'),
-    hasPendingUpload: computed(() => state.value.pendingUploads > 0),
+    hasPendingUpload,
     lastSavedAt: computed(() => state.value.draft?.updatedAt ?? null),
     isDirty,
     reset,
