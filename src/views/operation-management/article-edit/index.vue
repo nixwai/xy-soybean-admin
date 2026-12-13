@@ -37,10 +37,7 @@ const body = computed(() => analyzeArticleHtml(bodyHtml.value, store.uploadedIma
 const draftIssue = computed(() => getDraftValidationIssue(store.form, body.value));
 const publishIssue = computed(() => draftIssue.value ?? getPublishRequiredIssue(store.form, body.value));
 const { loading, errorText, open, reload } = useArticleDraftLoad();
-const { canSave, save, waitForSave } = useArticleDraftSave({
-  canEdit: () => canEdit.value && !loading.value,
-  invalidReason: () => draftIssue.value
-});
+const { canSave, save, waitForSave } = useArticleDraftSave({ invalidReason: () => draftIssue.value });
 const publisher = useArticlePublish({
   save,
   invalidReason: () => publishIssue.value,

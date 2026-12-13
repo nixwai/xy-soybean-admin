@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive, ref } from 'vue';
+import { reactive } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useArticleAutosave } from '@/views/operation-management/article-edit/hooks/use-article-autosave';
@@ -53,23 +53,19 @@ function deferred<T>() {
 
 function setup() {
   const access = reactive({ edit: true, publish: true, issue: null as string | null });
-  const loading = ref(false);
   hasAuth.mockImplementation((codes: readonly string[]) =>
     codes.includes(PERMISSION_CODE.ARTICLE_PUBLISH) ? access.publish : access.edit
   );
   const store = useArticleDraftStore();
   store.openDraft(initial);
-  const here = useArticleDraftSave({
-    canEdit: () => access.edit && !loading.value,
-    invalidReason: () => access.issue
-  });
+  const here = useArticleDraftSave({ invalidReason: () => access.issue });
   const onPublished = vi.fn();
   const publisher = useArticlePublish({
     save: here.save,
     invalidReason: () => access.issue,
     onPublished
   });
-  return { store, access, loading, ...here, publisher, onPublished };
+  return { store, access, ...here, publisher, onPublished };
 }
 
 const published = ok({ articleId: 'article-1', versionId: 'published-1', version: 3 });
@@ -262,23 +258,54 @@ describe('文章草稿保存和发布', () => {
     expect(api.fetchArticlePublish).not.toHaveBeenCalled();
   });
 
-  it('重载时不发起发布，保存期间撤权时不继续提交发布', async () => {
-    const { store, access, loading, publisher } = setup();
-    store.setForm({ title: '准备发布' });
-    loading.value = true;
-    expect(publisher).not.toHaveProperty('canPublish');
+  it('无草稿加载和冲突重载都不会提交保存，加载成功后正常保存', async () => {
+    const { store, save, publisher } = setup();
+    const loader = useArticleDraftLoad();
+    const first = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
+    api.fetchArticleDraftDetail.mockReturnValueOnce(first.promise);
+    const opening = loader.open(initial.id);
+    expect(loader.loading.value).toBe(true);
+    expect(store.draft).toBeNull();
+    expect(await save('auto')).toBe(false);
+    first.resolve(ok(initial));
+    expect(await opening).toBe(true);
+
+    store.setForm({ title: '本地修改' });
+    store.markConflict();
+    const second = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
+    api.fetchArticleDraftDetail.mockReturnValueOnce(second.promise);
+    const reloading = loader.reload();
+    expect(loader.loading.value).toBe(true);
+    expect(store.form.title).toBe('本地修改');
+    expect(await save('manual')).toBe(false);
+    expect(await save('auto')).toBe(false);
+    expect(await save('leave')).toBe(false);
+    expect(await save('publish')).toBe(false);
     expect(await publisher.publish()).toBe(false);
     expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
     expect(api.fetchArticlePublish).not.toHaveBeenCalled();
 
-    loading.value = false;
+    second.resolve(ok({ ...initial, revision: 8 }));
+    expect(await reloading).toBe(true);
+    store.setForm({ title: '重载后修改' });
+    api.fetchArticleDraftSave.mockResolvedValueOnce(ok({ ...initial, revision: 9, title: '重载后修改' }));
+    expect(await save('manual')).toBe(true);
+    expect(api.fetchArticleDraftSave).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ revision: 8, title: '重载后修改' })
+    );
+  });
+
+  it('保存期间撤权时不继续提交发布', async () => {
+    const { store, access, publisher } = setup();
+    store.setForm({ title: '准备发布' });
+    expect(publisher).not.toHaveProperty('canPublish');
+    const saving = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
+    api.fetchArticleDraftSave.mockReturnValueOnce(saving.promise);
+    const publishing = publisher.publish();
     expect(hasAuth).toHaveBeenCalledWith(
       [PERMISSION_CODE.ARTICLE_READ, PERMISSION_CODE.ARTICLE_EDIT, PERMISSION_CODE.ARTICLE_PUBLISH],
       'all'
     );
-    const saving = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
-    api.fetchArticleDraftSave.mockReturnValueOnce(saving.promise);
-    const publishing = publisher.publish();
     expect(api.fetchArticleDraftSave).toHaveBeenCalledTimes(1);
     access.publish = false;
     saving.resolve(ok({ ...initial, title: '准备发布', revision: 8 }));
@@ -564,16 +591,34 @@ describe('文章草稿保存和发布', () => {
   });
 
   it('离开保护直接读取当前发布会话，确认发布结果前不得自动保存死稿', async () => {
-    const { store, save, waitForSave } = setup();
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => true });
+    const { store, save, waitForSave, canSave } = setup();
+    const leave = useArticleLeave({ save, waitForSave, canSave: () => canSave('leave') });
     store.setPublishState({ stage: 'conflict', busy: false });
     expect(await leave.request()).toBe(false);
     store.setPublishState({ stage: 'uncertain' });
     const pending = leave.request();
     await vi.waitFor(() => expect(leave.show.value).toBe(true));
+    expect(await leave.saveAndLeave()).toBe(false);
     expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
     leave.cancel();
     expect(await pending).toBe(false);
+  });
+
+  it('上传期间不保存离开，上传结束后可从同一个确认弹窗保存', async () => {
+    const { store, save, waitForSave, canSave } = setup();
+    const leave = useArticleLeave({ save, waitForSave, canSave: () => canSave('leave') });
+    store.setForm({ title: '等待图片的草稿' });
+    const finishUpload = store.beginUpload();
+    const pending = leave.request();
+    await vi.waitFor(() => expect(leave.show.value).toBe(true));
+    expect(await leave.saveAndLeave()).toBe(false);
+    expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
+
+    finishUpload();
+    api.fetchArticleDraftSave.mockResolvedValueOnce(ok({ ...initial, title: '等待图片的草稿', revision: 8 }));
+    expect(await leave.saveAndLeave()).toBe(true);
+    expect(await pending).toBe(true);
+    expect(api.fetchArticleDraftSave).toHaveBeenCalledOnce();
   });
 
   it('封面展示隐藏非法地址，不改动需要校验的原始字段', () => {

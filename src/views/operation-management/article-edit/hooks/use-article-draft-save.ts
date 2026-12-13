@@ -1,18 +1,21 @@
 import { fetchArticleDraftSave } from '@/service/api';
+import { useAuth } from '@/hooks/business/auth';
 import type { ArticleSaveSource } from '@/views/operation-management/article-edit/typings';
+import { ARTICLE_EDIT_PERMISSIONS } from '../config/article-permissions';
 import { isArticleDraft } from '../utils/article-draft';
 import { getArticleRequestError } from '../utils/article-error';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
 interface SaveOptions {
-  canEdit: () => boolean;
   invalidReason: () => string | null;
 }
 
 const saveFailedText = '保存草稿失败，本页修改仍然保留，请重试。';
 
 /** 串行保存全表单，并只确认该次请求对应的内容快照。 */
-export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
+export function useArticleDraftSave({ invalidReason }: SaveOptions) {
+  const { hasAuth } = useAuth();
+  const canEdit = () => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all');
   const store = useArticleDraftStore();
   /** 当前在途保存；换稿后不等待旧会话的请求。 */
   let active: { session: number; result: Promise<boolean> } | null = null;
@@ -56,7 +59,7 @@ export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
       if (store.session !== session || !canAttemptSave(source)) return false;
     }
 
-    if (!canSave(source)) return false;
+    if (invalidReason()) return false;
     if (!store.isDirty) return true;
     const payload = store.snapshot();
     if (!payload) return false;

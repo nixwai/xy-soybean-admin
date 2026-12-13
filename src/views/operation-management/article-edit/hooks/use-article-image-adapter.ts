@@ -8,10 +8,7 @@ interface AdapterCallbacks {
 }
 
 /** 将正文图片的上传与中止映射为页面上传状态。 */
-export function createArticleImageAdapter(
-  file: Promise<File | null>,
-  { begin, remember, report }: AdapterCallbacks
-): UploadAdapter {
+export function createArticleImageAdapter(file: Promise<File | null>, { begin, remember, report }: AdapterCallbacks) {
   const finish = begin();
   let aborted = false;
   /** 结束编辑器的等待，不保证网络上传被取消。 */
@@ -49,5 +46,5 @@ export function createArticleImageAdapter(
       cancel?.();
       finish();
     }
-  };
+  } satisfies UploadAdapter;
 }

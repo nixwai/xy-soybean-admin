@@ -12,12 +12,11 @@ function installClipboardImageFilter(
     (_event, data) => {
       const { view } = editor.editing;
       const writer = new ViewUpcastWriter(view.document);
-      const images = [...view.createRangeIn(data.content)]
-        .map(({ item }) => item)
-        .filter(item => item.is('element', 'img'));
+      // 先取遍历快照，避免删除图片时影响后续节点的读取。
+      const entries = Array.from(view.createRangeIn(data.content));
       let stripped = false;
-      for (const image of images) {
-        if (!image.is('element')) continue;
+      for (const { item: image } of entries) {
+        if (!image.is('element', 'img')) continue;
         const src = image.getAttribute('src');
         writer.removeAttribute('srcset', image);
         if (!src || !isStoredImage(src)) {
@@ -51,11 +50,11 @@ export function useArticleEditorImages({
       return adapter;
     };
     repository.loaders.on('remove', (_event, loader) => {
-      adapters.get(loader.id)?.abort?.();
+      adapters.get(loader.id)?.abort();
       adapters.delete(loader.id);
     });
     editor.on('destroy', () => {
-      adapters.forEach(adapter => adapter.abort?.());
+      adapters.forEach(adapter => adapter.abort());
       adapters.clear();
     });
 

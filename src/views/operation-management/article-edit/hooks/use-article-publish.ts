@@ -126,7 +126,7 @@ export function useArticlePublish({ save, invalidReason, onPublished }: PublishO
     store.setPublishState({ busy: true });
     try {
       if (!(await save('publish')) || store.session !== session || current !== generation) return false;
-      if (!store.draft || store.isDirty || store.hasPendingUpload || !canPublish.value) return false;
+      if (store.isDirty || store.hasPendingUpload || !canPublish.value) return false;
       const { id, revision, baseVersionId } = store.draft;
       pending = { id, revision, expectedCurrentVersionId: baseVersionId };
       return await submit(pending, session, current);

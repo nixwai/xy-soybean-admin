@@ -42,16 +42,11 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
       return false;
     }
     if (!hasUnsavedState()) return true;
-    if (!store.hasPendingUpload && !store.hasUnconfirmedPublish && canSave()) {
+    let saved = false;
+    if (canSave()) {
       trying.value = true;
       try {
-        if (await save('leave')) {
-          if (!active || store.session !== session) {
-            leaving.value = false;
-            return false;
-          }
-          if (!hasUnsavedState()) return true;
-        }
+        saved = await save('leave');
       } finally {
         trying.value = false;
       }
@@ -60,6 +55,7 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
       leaving.value = false;
       return false;
     }
+    if (saved && !hasUnsavedState()) return true;
     show.value = true;
     return new Promise<boolean>(done => {
       resolveLeave = done;
@@ -67,7 +63,7 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   }
 
   async function saveAndLeave() {
-    if (!active || !show.value || trying.value || store.hasUnconfirmedPublish || !canSave()) return false;
+    if (!active || !show.value || trying.value || !canSave()) return false;
     const { session } = store;
     trying.value = true;
     try {
