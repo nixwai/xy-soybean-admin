@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import { NText } from 'naive-ui';
-import { isArticleImageUrl } from '../utils/article-image-url';
 import { useArticleDraftStore } from '../store/article-draft-store';
 import { useArticleCoverUpload } from '../hooks/use-article-cover-upload';
 
 const props = defineProps<{ disabled: boolean }>();
 const store = useArticleDraftStore();
-const inputRef = useTemplateRef<HTMLInputElement>('inputRef');
+const coverFileInputRef = useTemplateRef<HTMLInputElement>('coverFileInputRef');
 const dragging = ref(false);
 const { uploading, errorText, disabled, uploadFiles } = useArticleCoverUpload(() => props.disabled);
-const cover = computed(() => (isArticleImageUrl(store.form.coverUrl) ? store.form.coverUrl : null));
 
+/** 提交选中的封面，同一文件可再次选择。 */
 function handlePicker(event: Event) {
   const picker = event.currentTarget as HTMLInputElement;
   void uploadFiles(picker.files);
@@ -29,12 +28,12 @@ function handleDrop(event: DragEvent) {
     <template #header-extra><NText depth="3" class="text-12px">建议比例 16:9</NText></template>
     <div class="cover-layout">
       <div class="cover-thumb">
-        <img v-if="cover" :src="cover" alt="当前封面" referrerpolicy="no-referrer" />
+        <img v-if="store.displayCoverUrl" :src="store.displayCoverUrl" alt="当前封面" referrerpolicy="no-referrer" />
         <NText v-else depth="3">暂无封面</NText>
       </div>
       <div class="min-w-0 flex-1">
         <input
-          ref="inputRef"
+          ref="coverFileInputRef"
           type="file"
           accept="image/jpeg,image/png"
           hidden
@@ -53,13 +52,19 @@ function handleDrop(event: DragEvent) {
           @dragover.prevent="dragging = !disabled"
           @dragleave="dragging = false"
           @drop.prevent.stop="handleDrop"
-          @click="inputRef?.click()"
+          @click="coverFileInputRef?.click()"
         >
-          {{ uploading ? '正在上传封面…' : cover ? '点击或拖入新封面' : '点击上传或将图片拖到此处' }}
+          {{ uploading ? '正在上传封面…' : store.displayCoverUrl ? '点击或拖入新封面' : '点击上传或将图片拖到此处' }}
         </NButton>
         <div class="mt-8px flex items-center justify-between gap-12px">
           <NText id="article-cover-hint" depth="3" class="text-12px">单张 JPG / PNG，不超过 5 MiB</NText>
-          <NButton v-if="cover" text size="tiny" :disabled="disabled" @click="store.setForm({ coverUrl: null })">
+          <NButton
+            v-if="store.displayCoverUrl"
+            text
+            size="tiny"
+            :disabled="disabled"
+            @click="store.setForm({ coverUrl: null })"
+          >
             移除封面
           </NButton>
         </div>

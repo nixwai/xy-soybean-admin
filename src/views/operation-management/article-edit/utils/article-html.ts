@@ -108,18 +108,24 @@ function cleanLink(link: HTMLAnchorElement) {
   }
 }
 
+/** 预览只保留本次编辑会话中已登记的合法图片。 */
+function isRegisteredImage(src: unknown, uploaded: ReadonlySet<string>) {
+  return isArticleImageUrl(src) && uploaded.has(src);
+}
+
 function cleanImages(fragment: DocumentFragment, uploaded: ReadonlySet<string>) {
   for (const image of fragment.querySelectorAll('img')) {
     const src = image.getAttribute('src');
-    if (!isArticleImageUrl(src) || !uploaded.has(src)) image.remove();
+    if (!isRegisteredImage(src, uploaded)) image.remove();
     else image.referrerPolicy = 'no-referrer';
   }
 }
 
+/** 在清理前识别预览可能丢弃的图片及备选来源。 */
 function hasInvalidImages(fragment: DocumentFragment, uploaded: ReadonlySet<string>) {
   return [...fragment.querySelectorAll('img, picture')].some(image => {
     const src = image.getAttribute('src');
-    return image.localName !== 'img' || !isArticleImageUrl(src) || !uploaded.has(src) || image.hasAttribute('srcset');
+    return image.localName !== 'img' || !isRegisteredImage(src, uploaded) || image.hasAttribute('srcset');
   });
 }
 

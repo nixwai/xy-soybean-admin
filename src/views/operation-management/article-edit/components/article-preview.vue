@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { NTag } from 'naive-ui';
-import { isArticleImageUrl } from '../utils/article-image-url';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
 const props = defineProps<{ safeHtml: string }>();
 const store = useArticleDraftStore();
-const cover = computed(() => (isArticleImageUrl(store.form.coverUrl) ? store.form.coverUrl : null));
 </script>
 
 <template>
@@ -22,7 +19,13 @@ const cover = computed(() => (isArticleImageUrl(store.form.coverUrl) ? store.for
           <article>
             <div v-if="store.categoryName" class="phone-category">{{ store.categoryName }}</div>
             <h3 class="phone-title">{{ store.form.title.trim() || '文章标题' }}</h3>
-            <img v-if="cover" :src="cover" class="phone-cover" alt="文章封面" referrerpolicy="no-referrer" />
+            <img
+              v-if="store.displayCoverUrl"
+              :src="store.displayCoverUrl"
+              class="phone-cover"
+              alt="文章封面"
+              referrerpolicy="no-referrer"
+            />
             <p v-if="store.form.summary" class="phone-summary">{{ store.form.summary }}</p>
             <!-- eslint-disable-next-line vue/no-v-html -->
             <div v-if="props.safeHtml" class="ck-content phone-body" v-html="props.safeHtml"></div>

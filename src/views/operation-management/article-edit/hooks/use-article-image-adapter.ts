@@ -14,6 +14,7 @@ export function createArticleImageAdapter(
 ): UploadAdapter {
   const finish = begin();
   let aborted = false;
+  /** 结束编辑器的等待，不保证网络上传被取消。 */
   let cancel: (() => void) | null = null;
 
   async function send() {

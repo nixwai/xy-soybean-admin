@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/business/auth';
 import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from './config/article-permissions';
 import { getArticleDraftId } from './utils/article-draft';
 import { analyzeArticleHtml } from './utils/article-html';
-import { getDraftValidationIssue, getPublishValidationIssue } from './utils/article-validation';
+import { getDraftValidationIssue, getPublishRequiredIssue } from './utils/article-validation';
 import { useArticleDraftStore } from './store/article-draft-store';
 import { useArticleAutosave } from './hooks/use-article-autosave';
 import { useArticleDraftLoad } from './hooks/use-article-draft-load';
@@ -28,14 +28,17 @@ const store = useArticleDraftStore();
 const route = useRoute();
 const router = useRouter();
 const { hasAuth } = useAuth();
+/** 编辑和发布资格同时用于请求前检查与控件禁用。 */
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
 const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
 const articlePublishDialogRef = useTemplateRef('articlePublishDialogRef');
 const navigationIssue = ref<string | null>(null);
-const body = computed(() => analyzeArticleHtml(store.form.bodyHtml, store.uploadedImages));
+const bodyHtml = computed(() => store.form.bodyHtml);
+/** 只在正文或已登记图片变化时重新分析富文本。 */
+const body = computed(() => analyzeArticleHtml(bodyHtml.value, store.uploadedImages));
 const draftIssue = computed(() => getDraftValidationIssue(store.form, body.value));
-const publishIssue = computed(() => getPublishValidationIssue(store.form, body.value));
-const { loading, errorText, open, reload, stop: stopLoad } = useArticleDraftLoad(() => canEdit.value);
+const publishIssue = computed(() => draftIssue.value ?? getPublishRequiredIssue(store.form, body.value));
+const { loading, errorText, open, reload } = useArticleDraftLoad(() => canEdit.value);
 const { canSave, save, waitForSave } = useArticleDraftSave({
   canEdit: () => canEdit.value && !loading.value,
   invalidReason: () => draftIssue.value
@@ -58,13 +61,15 @@ const leave = useArticleLeave({
 });
 const { show: showLeave, leaving, trying: savingToLeave } = leave;
 const fieldsDisabled = computed(() => !canEdit.value || loading.value || leaving.value || store.isFormLocked);
-const autosavePaused = computed(() => fieldsDisabled.value || !canSave('auto'));
+/** 页头显示的自动保存暂停状态，与表单是否有改动无关。 */
+const autosavePaused = computed(() => leaving.value || !canSave('auto'));
 const autosave = useArticleAutosave(() => {
-  if (!autosavePaused.value && store.isDirty) void save('auto');
+  if (!leaving.value) void save('auto');
 });
 
 const draftId = computed(() => getArticleDraftId(route.query.draftId));
 
+/** 按路由草稿编号开启新的编辑会话。 */
 async function loadRoute(id: string | null) {
   navigationIssue.value = null;
   publisher.reset();
@@ -72,10 +77,12 @@ async function loadRoute(id: string | null) {
   if (await open(id)) autosave.start();
 }
 
+/** 服务器版成功载入后才丢弃上一次发布的上下文。 */
 async function handleReload() {
   if (await reload()) publisher.reset();
 }
 
+/** 返回已发布列表；导航异常时保留当前页供用户重试。 */
 async function returnToList() {
   navigationIssue.value = null;
   try {
@@ -85,6 +92,7 @@ async function returnToList() {
   }
 }
 
+/** 离开处理期间不接受新的发布确认。 */
 function confirmPublish() {
   if (!leaving.value) void publisher.publish();
 }
@@ -106,8 +114,6 @@ watch(canEdit, value => {
 onMounted(() => void loadRoute(draftId.value));
 onBeforeUnmount(() => {
   autosave.stop();
-  stopLoad();
-  leave.cancel();
   store.reset();
 });
 </script>
@@ -117,7 +123,7 @@ onBeforeUnmount(() => {
     <ArticleEditorHeader
       :has-draft="Boolean(store.draft)"
       :autosave-paused="autosavePaused"
-      :back-disabled="leaving || (publishing && stage !== 'published') || stage === 'conflict'"
+      :back-disabled="leaving || store.isPublishBlocked"
       :save-disabled="!canSaveDraft || leaving || !store.isDirty"
       :saving="store.isSaving"
       :show-publish="stage === 'idle'"

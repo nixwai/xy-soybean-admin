@@ -25,12 +25,15 @@ export function useArticleLeaveGuard({
     (to, from) => getArticleDraftId(to.query.draftId) === getArticleDraftId(from.query.draftId) || request()
   );
   const removeAfterEach = router.afterEach(finishNavigation);
+  // 导航抛错时不会触发 afterEach，仍需释放当前的离开状态。
+  const removeOnError = router.onError(finishNavigation);
   const removeReloadGuard = useAppStore().registerPageReloadGuard(canLeave);
 
   onMounted(() => window.addEventListener('beforeunload', beforeUnload));
   onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', beforeUnload);
     removeAfterEach();
+    removeOnError();
     removeReloadGuard();
   });
 }

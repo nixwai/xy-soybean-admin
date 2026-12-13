@@ -11,6 +11,7 @@ const hooks = vi.hoisted(() => ({
   onBeforeRouteLeave: vi.fn<(guard: LeaveGuard) => void>(),
   onBeforeRouteUpdate: vi.fn<(guard: (to: RouteQuery, from: RouteQuery) => ReturnType<LeaveGuard>) => void>(),
   afterEach: vi.fn<(callback: () => void) => () => void>(),
+  onError: vi.fn<(callback: (error: Error) => void) => () => void>(),
   registerPageReloadGuard: vi.fn<(guard: LeaveGuard) => () => void>()
 }));
 
@@ -22,7 +23,7 @@ vi.mock('vue', async importOriginal => ({
 vi.mock('vue-router', () => ({
   onBeforeRouteLeave: hooks.onBeforeRouteLeave,
   onBeforeRouteUpdate: hooks.onBeforeRouteUpdate,
-  useRouter: () => ({ afterEach: hooks.afterEach })
+  useRouter: () => ({ afterEach: hooks.afterEach, onError: hooks.onError })
 }));
 vi.mock('@/store/modules/app', () => ({
   useAppStore: () => ({ registerPageReloadGuard: hooks.registerPageReloadGuard })
@@ -70,10 +71,20 @@ describe('文章编辑页离开守卫', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
+  it('路由组件加载失败时恢复离开状态，即使没有触发 afterEach', () => {
+    const { finishNavigation } = setup();
+    expect(hooks.onError).toHaveBeenCalledOnce();
+    const [[onNavigationError]] = hooks.onError.mock.calls;
+    onNavigationError(new Error('目标路由加载失败'));
+    expect(finishNavigation).toHaveBeenCalledOnce();
+  });
+
   it('导航结束恢复离开状态，卸载时清理全局守卫与浏览器监听', () => {
     const removeAfterEach = vi.fn();
+    const removeOnError = vi.fn();
     const removeReload = vi.fn();
     hooks.afterEach.mockReturnValueOnce(removeAfterEach);
+    hooks.onError.mockReturnValueOnce(removeOnError);
     hooks.registerPageReloadGuard.mockReturnValueOnce(removeReload);
     const addListener = vi.spyOn(window, 'addEventListener');
     const removeListener = vi.spyOn(window, 'removeEventListener');
@@ -89,6 +100,7 @@ describe('文章编辑页离开守卫', () => {
     expect(finishNavigation).toHaveBeenCalledOnce();
     unmount();
     expect(removeAfterEach).toHaveBeenCalledOnce();
+    expect(removeOnError).toHaveBeenCalledOnce();
     expect(removeReload).toHaveBeenCalledOnce();
     expect(removeListener).toHaveBeenCalledExactlyOnceWith('beforeunload', beforeUnload);
   });

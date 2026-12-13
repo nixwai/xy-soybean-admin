@@ -6,7 +6,7 @@ export type ArticleSaveSource = 'auto' | 'manual' | 'leave' | 'publish';
 
 /** 保存结果需要在页面各区域共同显示的失败状态。 */
 export interface ArticleSaveIssue {
-  kind: 'failure' | 'conflict' | 'permission';
+  kind: 'failure' | 'conflict';
   message: string;
 }
 

@@ -110,6 +110,52 @@ describe('文章草稿保存和发布', () => {
     expect(store.lastSavedAt).toBe('2026-12-02T08:00:00.000Z');
   });
 
+  it('仅有会被归一化的改动时，同修订号也确认本次保存并保留保存时间', async () => {
+    const { store, save } = setup();
+    const localTitle = `${initial.title} `;
+    store.setForm({ title: localTitle });
+    api.fetchArticleDraftSave.mockResolvedValueOnce(ok(initial));
+
+    expect(await save('manual')).toBe(true);
+    expect(store.draft?.revision).toBe(initial.revision);
+    expect(store.lastSavedAt).toBe(initial.updatedAt);
+    expect(store.form.title).toBe(localTitle);
+    expect(store.isDirty).toBe(false);
+    expect(store.saveIssue).toBeNull();
+  });
+
+  it.each([
+    { ...initial, revision: initial.revision - 1 },
+    { ...initial, id: 'other-draft', revision: initial.revision + 1 }
+  ])('不接受倒退的修订号或其他草稿的保存响应', async draft => {
+    const { store, save } = setup();
+    store.setForm({ title: '仍未确认保存' });
+    api.fetchArticleDraftSave.mockResolvedValueOnce(ok(draft));
+
+    expect(await save('manual')).toBe(false);
+    expect(store.draft).toEqual(initial);
+    expect(store.isDirty).toBe(true);
+  });
+
+  it.each([
+    { busy: true, stage: 'idle', blocked: true },
+    { busy: false, stage: 'conflict', blocked: true },
+    { busy: false, stage: 'uncertain', blocked: false },
+    { busy: true, stage: 'published', blocked: false }
+  ] as const)('发布状态 $stage（忙碌 $busy）冻结表单，离开阻断为 $blocked', ({ busy, stage, blocked }) => {
+    const { store } = setup();
+    store.setPublishState({ busy, stage });
+    store.setForm({ title: '不应应用' });
+    store.selectCategory(null, null);
+
+    expect(store.isFormLocked).toBe(true);
+    expect(store.isPublishBlocked).toBe(blocked);
+    expect(store.form.title).toBe(initial.title);
+    expect(store.form.categoryId).toBe(initial.categoryId);
+    store.resetPublishState();
+    expect(store.isFormLocked).toBe(false);
+  });
+
   it('只在 30 秒脏检查时自动保存，停止后不再发请求', async () => {
     vi.useFakeTimers();
     const { store, save } = setup();
@@ -153,11 +199,11 @@ describe('文章草稿保存和发布', () => {
     expect(canSave('auto')).toBe(false);
     expect(canSave('manual')).toBe(true);
     expect(canSave('leave')).toBe(true);
-    store.setFormLocked(true);
+    store.setPublishState({ busy: true });
     expect(canSave('manual')).toBe(false);
     expect(canSave('leave')).toBe(false);
     expect(canSave('publish')).toBe(true);
-    store.setFormLocked(false);
+    store.resetPublishState();
     store.markConflict();
     expect(canSave('auto')).toBe(false);
     expect(canSave('manual')).toBe(false);
@@ -394,7 +440,7 @@ describe('文章草稿保存和发布', () => {
   it('首次发布结果不明时，暂时失去权限仍保留原请求和编辑锁', async () => {
     const { store, publisher, save } = setup();
     api.fetchArticlePublish
-      .mockRejectedValueOnce(new Error('断网'))
+      .mockResolvedValueOnce({ data: null, error: new Error('断网') })
       .mockResolvedValueOnce(failure(403))
       .mockResolvedValueOnce(published);
     expect(await publisher.publish()).toBe(false);
@@ -472,6 +518,16 @@ describe('文章草稿保存和发布', () => {
     expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
     leave.cancel();
     expect(await pending).toBe(false);
+  });
+
+  it('封面展示隐藏非法地址，不改动需要校验的原始字段', () => {
+    const { store } = setup();
+    expect(store.displayCoverUrl).toBe(initial.coverUrl);
+
+    const invalidUrl = 'https://test.local/images/article/test.jpg?unexpected=1';
+    store.setForm({ coverUrl: invalidUrl });
+    expect(store.displayCoverUrl).toBeNull();
+    expect(store.form.coverUrl).toBe(invalidUrl);
   });
 
   it('Pinia 保有可追踪状态，表单只包含可编辑字段且可空字段保持 null', () => {

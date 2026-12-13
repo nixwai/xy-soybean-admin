@@ -1,4 +1,4 @@
-import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue';
+import { onScopeDispose, ref, shallowRef } from 'vue';
 import type { ClassicEditor } from 'ckeditor5';
 import { createArticleEditorConfig } from '../config/article-editor';
 import { useArticleDraftStore } from '../store/article-draft-store';
@@ -12,6 +12,7 @@ export function useArticleEditor(initialHtml: () => string) {
   const failed = ref(false);
   const editorKey = ref(0);
   const editor = shallowRef<ClassicEditor | null>(null);
+  /** 仅用于初始化或重开的正文快照，输入时不回灌编辑器。 */
   const initialData = ref(initialHtml());
   let active = true;
   const isCurrent = () => active && store.session === session;
@@ -52,6 +53,7 @@ export function useArticleEditor(initialHtml: () => string) {
     errorText.value = '正文编辑器暂时无法使用，请重新打开编辑器。';
   }
 
+  /** 以当前正文的净化快照重建故障的编辑器。 */
   function restart() {
     if (!isCurrent()) return;
     editor.value = null;
@@ -61,10 +63,9 @@ export function useArticleEditor(initialHtml: () => string) {
     editorKey.value += 1;
   }
 
-  if (getCurrentScope())
-    onScopeDispose(() => {
-      active = false;
-      editor.value = null;
-    });
+  onScopeDispose(() => {
+    active = false;
+    editor.value = null;
+  });
   return { config, errorText, failed, editorKey, initialData, bindEditor, reportFailure, restart };
 }

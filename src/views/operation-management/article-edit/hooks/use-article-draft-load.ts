@@ -9,6 +9,7 @@ export function useArticleDraftLoad(canEdit: () => boolean) {
   const store = useArticleDraftStore();
   const loading = ref(false);
   const errorText = ref<string | null>(null);
+  /** 当前加载批次；停止加载或发起下一次加载会作废旧批次。 */
   let generation = 0;
 
   async function load(id: string | null) {
@@ -47,6 +48,7 @@ export function useArticleDraftLoad(canEdit: () => boolean) {
     return load(id);
   }
 
+  /** 重载当前草稿；未成功前保留本地表单。 */
   function reload() {
     if (loading.value || store.isSaving || store.hasPendingUpload || store.isFormLocked) return Promise.resolve(false);
     return load(store.draft?.id ?? null);
@@ -59,5 +61,5 @@ export function useArticleDraftLoad(canEdit: () => boolean) {
 
   if (getCurrentScope()) onScopeDispose(stop);
 
-  return { loading, errorText, open, reload, stop };
+  return { loading, errorText, open, reload };
 }

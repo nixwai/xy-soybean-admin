@@ -14,6 +14,7 @@ const saveFailedText = '保存草稿失败，本页修改仍然保留，请重�
 /** 串行保存全表单，并只确认该次请求对应的内容快照。 */
 export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
   const store = useArticleDraftStore();
+  /** 当前在途保存；换稿后不等待旧会话的请求。 */
   let active: { session: number; result: Promise<boolean> } | null = null;
 
   function canAttemptSave(source: ArticleSaveSource) {
@@ -31,13 +32,14 @@ export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
     try {
       const { data, error } = await fetchArticleDraftSave(payload);
       if (store.session !== session) return false;
-      if (!error && data && isArticleDraft(data, payload.id) && data.revision > payload.revision) {
+      // 归一化后内容未变时，成功结果沿用原修订号。
+      if (!error && data && isArticleDraft(data, payload.id) && data.revision >= payload.revision) {
         store.markSaved(payload, data);
         return true;
       }
-      const { code, isPermission, message } = getArticleRequestError(error);
+      const { code, message } = getArticleRequestError(error);
       if (code === 40902) store.markConflict();
-      else store.setSaveIssue({ kind: isPermission ? 'permission' : 'failure', message: message ?? saveFailedText });
+      else store.setSaveIssue({ kind: 'failure', message: message ?? saveFailedText });
     } catch {
       if (store.session === session) store.setSaveIssue({ kind: 'failure', message: saveFailedText });
     }
@@ -68,6 +70,7 @@ export function useArticleDraftSave({ canEdit, invalidReason }: SaveOptions) {
     return result;
   }
 
+  /** 等待当前草稿的在途保存，不发起新请求。 */
   async function waitForSave() {
     while (true) {
       const pending = active;

@@ -6,7 +6,7 @@ import { uploadArticleImage } from '@/views/operation-management/article-edit/ho
 import { analyzeArticleHtml } from '@/views/operation-management/article-edit/utils/article-html';
 import {
   getDraftValidationIssue,
-  getPublishValidationIssue
+  getPublishRequiredIssue
 } from '@/views/operation-management/article-edit/utils/article-validation';
 
 const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn() }));
@@ -96,14 +96,14 @@ describe('文章内容及上传', () => {
       { ...form, coverUrl: null }
     ]) {
       expect(
-        getPublishValidationIssue(incomplete, analyzeArticleHtml(incomplete.bodyHtml, allowedImages))
+        getPublishRequiredIssue(incomplete, analyzeArticleHtml(incomplete.bodyHtml, allowedImages))
       ).not.toBeNull();
     }
     const invisible = `<p>&nbsp;\u200B<br/></p><p style="display:none">隐藏</p><p hidden>隐藏</p><img src="${upload.url}" alt="图片不算正文"/>`;
     expect(
-      getPublishValidationIssue({ ...form, bodyHtml: invisible }, analyzeArticleHtml(invisible, allowedImages))
+      getPublishRequiredIssue({ ...form, bodyHtml: invisible }, analyzeArticleHtml(invisible, allowedImages))
     ).toContain('正文');
-    expect(getPublishValidationIssue(form, analyzeArticleHtml(form.bodyHtml, allowedImages))).toBeNull();
+    expect(getPublishRequiredIssue(form, analyzeArticleHtml(form.bodyHtml, allowedImages))).toBeNull();
   });
 
   it('按字符限制标题与摘要、按 UTF-8 体积限制 HTML，拒绝上传占位和外部图片', () => {

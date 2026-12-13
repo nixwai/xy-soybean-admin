@@ -6,6 +6,7 @@ import type {
   ArticleSaveIssue
 } from '@/views/operation-management/article-edit/typings';
 import { readStoredArticleImages } from '../utils/article-html';
+import { isArticleImageUrl } from '../utils/article-image-url';
 
 interface ArticleDraftState {
   draft: Api.Article.Draft | null;
@@ -16,7 +17,6 @@ interface ArticleDraftState {
   session: number;
   pendingUploads: number;
   isSaving: boolean;
-  isFormLocked: boolean;
   saveIssue: ArticleSaveIssue | null;
   publish: ArticlePublishState;
 }
@@ -39,7 +39,6 @@ function createState(session: number): ArticleDraftState {
     session,
     pendingUploads: 0,
     isSaving: false,
-    isFormLocked: false,
     saveIssue: null,
     publish: createPublishState()
   };
@@ -48,6 +47,9 @@ function createState(session: number): ArticleDraftState {
 /** 保有当前草稿的唯一表单、修订及发布会话；消费方读取 getter、调用动作更新。 */
 export const useArticleDraftStore = defineStore('article-edit-draft', () => {
   const state = shallowRef<ArticleDraftState>(createState(0));
+  /** 冻结正在发布、待确认或已发布的草稿。 */
+  const isFormLocked = computed(() => state.value.publish.busy || state.value.publish.stage !== 'idle');
+  /** 以最后一次已确认的提交快照为基线，不以服务器归一化后的字段为准。 */
   const isDirty = computed(() => {
     const { form, baseline } = state.value;
     return (Object.keys(baseline) as (keyof ArticleForm)[]).some(key => form[key] !== baseline[key]);
@@ -78,12 +80,12 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
 
   /** 在可编辑会话中更新用户字段。 */
   function setForm(patch: Partial<ArticleForm>) {
-    if (state.value.draft && !state.value.isFormLocked) update({ form: { ...state.value.form, ...patch } });
+    if (state.value.draft && !isFormLocked.value) update({ form: { ...state.value.form, ...patch } });
   }
 
   /** 同步分类选择和仅用于显示的名称。 */
   function selectCategory(categoryId: string | null, categoryName: string | null) {
-    if (state.value.draft && !state.value.isFormLocked) {
+    if (state.value.draft && !isFormLocked.value) {
       update({ form: { ...state.value.form, categoryId }, categoryName });
     }
   }
@@ -96,11 +98,6 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
   /** 清理发布状态，保留当前表单。 */
   function resetPublishState() {
     update({ publish: createPublishState() });
-  }
-
-  /** 冻结或解除当前表单编辑。 */
-  function setFormLocked(value: boolean) {
-    update({ isFormLocked: value });
   }
 
   /** 标记当前草稿的保存请求状态。 */
@@ -160,15 +157,21 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
     draft: computed(() => state.value.draft),
     form: computed<Readonly<ArticleForm>>(() => state.value.form),
     categoryName: computed(() => state.value.categoryName),
+    /** 封面展示地址；非法原值保留在表单中供校验。 */
+    displayCoverUrl: computed(() => {
+      const { coverUrl } = state.value.form;
+      return isArticleImageUrl(coverUrl) ? coverUrl : null;
+    }),
     uploadedImages: computed(() => state.value.uploadedImages),
     session: computed(() => state.value.session),
-    isFormLocked: computed(() => state.value.isFormLocked),
+    isFormLocked,
     isSaving: computed(() => state.value.isSaving),
     saveIssue: computed(() => state.value.saveIssue),
     publishStage: computed(() => state.value.publish.stage),
     isPublishing: computed(() => state.value.publish.busy),
     publishMessage: computed(() => state.value.publish.message),
     onlineVersion: computed(() => state.value.publish.onlineVersion),
+    /** 发布在途或待确认覆盖时不可离开；结果未知时仍可确认离开。 */
     isPublishBlocked: computed(
       () =>
         (state.value.publish.busy && state.value.publish.stage !== 'published') ||
@@ -184,7 +187,6 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
     selectCategory,
     setPublishState,
     resetPublishState,
-    setFormLocked,
     setSaving,
     setSaveIssue,
     markConflict,

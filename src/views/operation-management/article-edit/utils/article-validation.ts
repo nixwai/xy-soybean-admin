@@ -17,10 +17,8 @@ export function getDraftValidationIssue(form: ArticleForm, body: ArticleHtmlAnal
   return null;
 }
 
-/** 判断正文可见文本和其他发布必填项是否有效。 */
-export function getPublishValidationIssue(form: ArticleForm, body: ArticleHtmlAnalysis) {
-  const draftIssue = getDraftValidationIssue(form, body);
-  if (draftIssue) return draftIssue;
+/** 仅检查发布必填项；草稿内容限制不属于此判断。 */
+export function getPublishRequiredIssue(form: ArticleForm, body: ArticleHtmlAnalysis) {
   if (!form.title.replace(/[\p{White_Space}\p{Cf}]/gu, '')) return '请填写文章标题';
   if (!form.categoryId) return '请选择内容分类';
   if (!form.coverUrl) return '请上传封面图片';

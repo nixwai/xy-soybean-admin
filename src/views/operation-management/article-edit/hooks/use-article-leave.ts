@@ -15,15 +15,12 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   const leaving = ref(false);
   const trying = ref(false);
   let active = true;
+  /** 当前离开确认的结果回调。 */
   let resolveLeave: ((leave: boolean) => void) | null = null;
 
   function hasUnsavedState() {
     return (
-      store.isDirty ||
-      store.isSaving ||
-      store.hasPendingUpload ||
-      store.isPublishBlocked ||
-      Boolean(store.hasUnconfirmedPublish)
+      store.isDirty || store.isSaving || store.hasPendingUpload || store.isPublishBlocked || store.hasUnconfirmedPublish
     );
   }
 
@@ -94,6 +91,7 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
     leaving.value = false;
   }
 
+  /** 为未保存内容或未确认的发布触发浏览器离开提示。 */
   function beforeUnload(event: BeforeUnloadEvent) {
     if (!hasUnsavedState()) return;
     event.preventDefault();

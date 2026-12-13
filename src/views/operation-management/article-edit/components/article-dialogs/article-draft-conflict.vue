@@ -10,6 +10,7 @@ const store = useArticleDraftStore();
 const showCopy = ref(false);
 const showReload = ref(false);
 const copyMessage = ref('');
+/** 可手动取回的完整表单，不包含服务端修订信息。 */
 const localCopy = computed(() => JSON.stringify(store.form, null, 2));
 
 async function copy() {

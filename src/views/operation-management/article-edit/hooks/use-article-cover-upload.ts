@@ -1,4 +1,4 @@
-import { computed, getCurrentScope, onScopeDispose, ref } from 'vue';
+import { computed, onScopeDispose, ref } from 'vue';
 import { useArticleDraftStore } from '../store/article-draft-store';
 import { uploadArticleImage } from './use-article-image-upload';
 
@@ -9,6 +9,7 @@ export function useArticleCoverUpload(isDisabled: () => boolean) {
   const errorText = ref<string | null>(null);
   const disabled = computed(() => isDisabled() || uploading.value);
   let active = true;
+  /** 当前上传的结束回调；卸载时立即解除保存阻塞。 */
   let finishUpload: (() => void) | null = null;
 
   async function uploadFiles(files: ArrayLike<File> | null) {
@@ -38,11 +39,10 @@ export function useArticleCoverUpload(isDisabled: () => boolean) {
     }
   }
 
-  if (getCurrentScope())
-    onScopeDispose(() => {
-      active = false;
-      finishUpload?.();
-      uploading.value = false;
-    });
+  onScopeDispose(() => {
+    active = false;
+    finishUpload?.();
+    uploading.value = false;
+  });
   return { uploading, errorText, disabled, uploadFiles };
 }

@@ -18,6 +18,7 @@ const lastSave = computed(() => {
   const date = new Date(store.lastSavedAt);
   return Number.isNaN(date.getTime()) ? null : formatter.format(date);
 });
+/** 优先展示正在执行的操作，其次提示需要处理的保存状态。 */
 const state = computed(() => {
   if (props.working) return { label: '发布处理中', type: 'info' as const };
   if (store.isSaving) return { label: '保存中…', type: 'info' as const };
