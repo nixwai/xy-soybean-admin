@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { PERMISSION_CODE } from '@/constants/permission';
 import { useArticleAutosave } from '@/views/operation-management/article-edit/hooks/use-article-autosave';
 import { useArticleDraftLoad } from '@/views/operation-management/article-edit/hooks/use-article-draft-load';
 import { useArticleDraftSave } from '@/views/operation-management/article-edit/hooks/use-article-draft-save';
@@ -13,7 +14,9 @@ const api = vi.hoisted(() => ({
   fetchArticlePublish: vi.fn(),
   fetchArticleDetail: vi.fn()
 }));
+const { hasAuth } = vi.hoisted(() => ({ hasAuth: vi.fn() }));
 vi.mock('@/service/api', () => api);
+vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
 
 const initial: Api.Article.Draft = {
   id: 'draft-1',
@@ -72,6 +75,7 @@ describe('文章草稿保存和发布', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.resetAllMocks();
+    hasAuth.mockReturnValue(true);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -326,7 +330,7 @@ describe('文章草稿保存和发布', () => {
     expect(await save('auto')).toBe(false);
     expect(await save('manual')).toBe(false);
     expect(api.fetchArticleDraftDetail).not.toHaveBeenCalled();
-    const loader = useArticleDraftLoad(() => true);
+    const loader = useArticleDraftLoad();
     api.fetchArticleDraftDetail.mockResolvedValueOnce(failure(500));
     expect(await loader.reload()).toBe(false);
     expect(store.form.bodyHtml).toBe('<p>本地正文</p>');
@@ -337,9 +341,30 @@ describe('文章草稿保存和发布', () => {
     expect(store.saveIssue).toBeNull();
   });
 
+  it('加载需同时具备读取和编辑权限，权限失效时不应用迟到草稿', async () => {
+    const store = useArticleDraftStore();
+    const loader = useArticleDraftLoad();
+    hasAuth.mockReturnValue(false);
+    expect(await loader.open(initial.id)).toBe(false);
+    expect(hasAuth).toHaveBeenCalledWith([PERMISSION_CODE.ARTICLE_READ, PERMISSION_CODE.ARTICLE_EDIT], 'all');
+    expect(api.fetchArticleDraftDetail).not.toHaveBeenCalled();
+
+    hasAuth.mockReturnValue(true);
+    const response = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
+    api.fetchArticleDraftDetail.mockReturnValueOnce(response.promise);
+    const loading = loader.open(initial.id);
+    expect(api.fetchArticleDraftDetail).toHaveBeenCalledExactlyOnceWith({ id: initial.id });
+    hasAuth.mockReturnValue(false);
+    response.resolve(ok(initial));
+
+    expect(await loading).toBe(false);
+    expect(store.draft).toBeNull();
+    expect(loader.loading.value).toBe(false);
+  });
+
   it('刷新按 query 草稿加载，旧页面响应不能恢复旧草稿', async () => {
     const { store, save } = setup();
-    const loader = useArticleDraftLoad(() => true);
+    const loader = useArticleDraftLoad();
     const old = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
     store.setForm({ title: '上一个页面' });
     api.fetchArticleDraftSave.mockReturnValueOnce(old.promise);
@@ -472,7 +497,7 @@ describe('文章草稿保存和发布', () => {
 
   it('重新载入期间切换编辑会话，迟到的草稿不能覆盖新表单', async () => {
     const { store } = setup();
-    const loader = useArticleDraftLoad(() => true);
+    const loader = useArticleDraftLoad();
     const response = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();
     api.fetchArticleDraftDetail.mockReturnValueOnce(response.promise);
     const loading = loader.reload();

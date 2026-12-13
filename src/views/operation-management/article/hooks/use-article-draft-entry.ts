@@ -1,7 +1,10 @@
 import { getCurrentInstance, getCurrentScope, h, nextTick, onActivated, onDeactivated, onScopeDispose, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { NButton } from 'naive-ui';
 import type { ModalReactive } from 'naive-ui';
+import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleDraftCreate, fetchArticleDraftOpen, fetchArticleDraftReset } from '@/service/api';
+import { useAuth } from '@/hooks/business/auth';
 
 type DraftReplacementChoice = boolean | null;
 type ResolveChoice = (choice: DraftReplacementChoice) => void;
@@ -13,7 +16,10 @@ function isDraftTarget(data: Api.Article.Draft | null | undefined): data is Api.
 }
 
 /** 取得要编辑的草稿；创建、打开、重置未成功时保留原页面。 */
-export function useArticleDraftEntry(navigate: (draftId: string) => unknown, canEnter: () => boolean = () => true) {
+export function useArticleDraftEntry() {
+  const router = useRouter();
+  const { hasAuth } = useAuth();
+  const canEnter = () => hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
   const pending = ref(false);
   let active = true;
   let generation = 0;
@@ -91,7 +97,9 @@ export function useArticleDraftEntry(navigate: (draftId: string) => unknown, can
     pending.value = true;
     try {
       const id = await resolveDraftId(isCurrent);
-      if (typeof id === 'string' && id && isCurrent()) await navigate(id);
+      if (typeof id === 'string' && id && isCurrent()) {
+        await router.push({ name: 'operation-management_article-edit', query: { draftId: id } });
+      }
     } catch {
       if (isCurrent()) window.$message?.error('未能进入文章编辑，请重试。');
     } finally {

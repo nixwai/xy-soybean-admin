@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import { useRouter } from 'vue-router';
 import { NButton, NCard, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuth } from '@/hooks/business/auth';
@@ -12,18 +11,13 @@ import ArticleHistoryDrawer from './components/article-history-drawer.vue';
 import ArticleList from './components/article-list.vue';
 import ArticleViewTabs from './components/article-view-tabs.vue';
 
-const editorRoute = 'operation-management_article-edit';
-const router = useRouter();
 const { hasAuth } = useAuth();
 const categoryStore = useArticleCategoryStore();
 const activeTab = ref<ArticleViewTab>('articles');
 // 草稿面板首次被访问后才挂载，避免进入页面就发起草稿列表请求
 const draftsVisited = ref(false);
 const articleHistoryDrawerRef = useTemplateRef('articleHistoryDrawerRef');
-const { create, open, resume, pending, invalidate } = useArticleDraftEntry(
-  draftId => router.push({ name: editorRoute, query: { draftId } }),
-  () => hasAuth(PERMISSION_CODE.ARTICLE_EDIT)
-);
+const { create, open, resume, pending, invalidate } = useArticleDraftEntry();
 
 /** 切到草稿页签时标记已访问，触发草稿面板挂载。 */
 function handleTabChange(tab: ArticleViewTab) {

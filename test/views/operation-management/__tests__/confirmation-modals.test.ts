@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createApp, defineComponent, h, KeepAlive, nextTick, ref } from 'vue';
-import { NDialogProvider, NLoadingBarProvider, NMessageProvider, NNotificationProvider } from 'naive-ui';
+import {
+  NButton,
+  NDialogProvider,
+  NLoadingBarProvider,
+  NMessageProvider,
+  NModal,
+  NNotificationProvider
+} from 'naive-ui';
+import { permission } from '@/directives/permission';
 import AppProvider from '@/components/common/app-provider.vue';
+import ArticlePublishConflictDialog from '@/views/operation-management/article-edit/components/article-dialogs/article-publish-conflict-dialog.vue';
 import { useArticlePublishConfirmation } from '@/views/operation-management/article-edit/hooks/use-article-publish-confirmation';
 import { useArticleDraftEntry } from '@/views/operation-management/article/hooks/use-article-draft-entry';
 import { useAssetFolderDelete } from '@/views/operation-management/asset/components/asset-folder-panel/hooks/use-asset-folder-delete';
@@ -14,9 +23,13 @@ const api = vi.hoisted(() => ({
   fetchArticleDraftReset: vi.fn(),
   fetchAssetFolderSoftDelete: vi.fn()
 }));
+const { push, hasAuth } = vi.hoisted(() => ({ push: vi.fn(), hasAuth: vi.fn() }));
 vi.mock('@/service/api', () => api);
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
 
 const disposals: (() => void)[] = [];
+beforeEach(() => hasAuth.mockReturnValue(true));
 afterEach(() => {
   disposals.splice(0).forEach(dispose => dispose());
   vi.resetAllMocks();
@@ -69,13 +82,12 @@ function expectModalClosed(text: string) {
 }
 
 function mountDraftEntry(cached = false) {
-  const navigate = vi.fn();
   api.fetchArticleDraftOpen.mockResolvedValue({
     data: { draft: { id: 'draft-1', revision: 1 }, replacementRequired: true },
     error: null
   });
   api.fetchArticleDraftReset.mockResolvedValue({ data: { id: 'draft-1', revision: 2 }, error: null });
-  return { ...mountModalOwner(() => useArticleDraftEntry(navigate), cached), navigate };
+  return mountModalOwner(useArticleDraftEntry, cached);
 }
 
 describe('按需创建的确认弹窗', () => {
@@ -94,7 +106,7 @@ describe('按需创建的确认弹窗', () => {
     ['继续原草稿', false, true],
     ['取消', false, false]
   ] as const)('草稿替换选择「%s」决定是否重置并进入编辑', async (label, resets, navigates) => {
-    const { owner, navigate } = mountDraftEntry();
+    const { owner } = mountDraftEntry();
     const opening = owner.open('article-1', 'version-1');
     await vi.waitFor(() => expect(findButton(label)).toBeDefined());
     clickButton(label);
@@ -108,41 +120,46 @@ describe('按需创建的确认弹窗', () => {
     } else {
       expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
     }
-    if (navigates) expect(navigate).toHaveBeenCalledExactlyOnceWith('draft-1');
-    else expect(navigate).not.toHaveBeenCalled();
+    if (navigates)
+      expect(push).toHaveBeenCalledExactlyOnceWith({
+        name: 'operation-management_article-edit',
+        query: { draftId: 'draft-1' }
+      });
+    else expect(push).not.toHaveBeenCalled();
     expect(owner.pending.value).toBe(false);
     await expectModalClosed('这篇文章已有草稿');
   });
 
-  it('旧入口作废后关闭确认，新入口等旧弹窗退场再显示', async () => {
-    const { owner, navigate, unmountOwner } = mountDraftEntry();
+  it('退场期间拒绝新确认，退场后手动重试才能打开', async () => {
+    const { owner, unmountOwner } = mountDraftEntry();
     const first = owner.open('article-1', 'version-1');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
-    const firstDialog = document.querySelector('.n-dialog');
     owner.invalidate();
     clickButton('替换草稿');
     const second = owner.open('article-2', 'version-2');
     await first;
-    expect(document.querySelectorAll('.n-dialog')).toHaveLength(1);
-    await vi.waitFor(() => {
-      expect(document.querySelectorAll('.n-dialog')).toHaveLength(1);
-      expect(document.querySelector('.n-dialog')).not.toBe(firstDialog);
-    });
-    document.querySelector<HTMLButtonElement>('.n-dialog__close')?.click();
+    await vi.waitFor(() => expect(owner.pending.value).toBe(false));
     await second;
     await expectModalClosed('这篇文章已有草稿');
+    expect(push).not.toHaveBeenCalled();
 
     const third = owner.open('article-3', 'version-3');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
-    unmountOwner();
+    document.querySelector<HTMLButtonElement>('.n-dialog__close')?.click();
     await third;
     await expectModalClosed('这篇文章已有草稿');
+
+    const fourth = owner.open('article-4', 'version-4');
+    await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
+    unmountOwner();
+    await fourth;
+    await expectModalClosed('这篇文章已有草稿');
     expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('全局销毁时取消进入编辑，不重新打开', async () => {
-    const { owner, navigate } = mountDraftEntry();
+    const { owner } = mountDraftEntry();
     const opening = owner.open('article-1', 'version-1');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
     window.$modal?.destroyAll();
@@ -151,12 +168,12 @@ describe('按需创建的确认弹窗', () => {
     await opening;
     await expectModalClosed('这篇文章已有草稿');
     expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(owner.pending.value).toBe(false);
   });
 
   it('缓存页面停用时取消确认，且不再接受进入请求', async () => {
-    const { owner, navigate, unmountOwner } = mountDraftEntry(true);
+    const { owner, unmountOwner } = mountDraftEntry(true);
     const opening = owner.open('article-1', 'version-1');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
     unmountOwner();
@@ -164,7 +181,7 @@ describe('按需创建的确认弹窗', () => {
     await expectModalClosed('这篇文章已有草稿');
     await owner.open('article-2', 'version-2');
     expect(api.fetchArticleDraftOpen).toHaveBeenCalledTimes(1);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('发布前实时检查问题和权限，关闭后才执行有效确认', async () => {
@@ -190,6 +207,36 @@ describe('按需创建的确认弹窗', () => {
     owner.close();
     await expectModalClosed('确认发布文章？');
     expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('发布冲突弹窗独立检查权限，打开后撤权立即禁用刷新', async () => {
+    const allowed = ref(true);
+    hasAuth.mockImplementation(() => allowed.value);
+    const refresh = vi.fn();
+    const root = document.createElement('div');
+    document.body.append(root);
+    const app = createApp(() =>
+      h(ArticlePublishConflictDialog, { show: true, busy: false, message: null, version: null, onRefresh: refresh })
+    );
+    app.component('NModal', NModal);
+    app.component('NButton', NButton);
+    app.directive('permission', permission);
+    disposals.push(() => {
+      app.unmount();
+      root.remove();
+    });
+    app.mount(root);
+    await nextTick();
+
+    const label = '重新获取线上版本';
+    expect(findButton(label)?.disabled).toBe(false);
+    clickButton(label);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    allowed.value = false;
+    await nextTick();
+    expect(findButton(label)?.disabled).toBe(true);
+    clickButton(label);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it('删除确认入口只接收已选中的节点', () => {

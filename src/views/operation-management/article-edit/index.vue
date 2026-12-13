@@ -37,7 +37,7 @@ const bodyHtml = computed(() => store.form.bodyHtml);
 const body = computed(() => analyzeArticleHtml(bodyHtml.value, store.uploadedImages));
 const draftIssue = computed(() => getDraftValidationIssue(store.form, body.value));
 const publishIssue = computed(() => draftIssue.value ?? getPublishRequiredIssue(store.form, body.value));
-const { loading, errorText, open, reload } = useArticleDraftLoad(() => canEdit.value);
+const { loading, errorText, open, reload } = useArticleDraftLoad();
 const { canSave, save, waitForSave } = useArticleDraftSave({
   canEdit: () => canEdit.value && !loading.value,
   invalidReason: () => draftIssue.value
@@ -200,7 +200,6 @@ onBeforeUnmount(() => {
     <ArticlePublishConflictDialog
       :show="stage === 'conflict'"
       :busy="publishing"
-      :can-publish="canPublish"
       :message="publishMessage"
       :version="onlineVersion"
       @confirm="publisher.confirmOverwrite"

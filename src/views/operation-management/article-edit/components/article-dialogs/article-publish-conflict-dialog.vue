@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import { useAuth } from '@/hooks/business/auth';
 import { ARTICLE_PUBLISH_PERMISSIONS } from '../../config/article-permissions';
 
 const props = defineProps<{
   show: boolean;
   busy: boolean;
-  canPublish: boolean;
   message: string | null;
   version: Api.Article.ArticleSummary | null;
 }>();
 const emit = defineEmits<{ confirm: [id: string]; refresh: []; cancel: [] }>();
+
+const { hasAuth } = useAuth();
+const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
 </script>
 
 <template>
@@ -39,7 +43,7 @@ const emit = defineEmits<{ confirm: [id: string]; refresh: []; cancel: [] }>();
         v-show="!props.version"
         v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
         :loading="props.busy"
-        :disabled="!props.canPublish"
+        :disabled="!canPublish"
         @click="emit('refresh')"
       >
         重新获取线上版本
@@ -48,7 +52,7 @@ const emit = defineEmits<{ confirm: [id: string]; refresh: []; cancel: [] }>();
         v-show="props.version"
         v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
         type="warning"
-        :disabled="!props.canPublish || props.busy"
+        :disabled="!canPublish || props.busy"
         @click="props.version?.currentVersionId && emit('confirm', props.version.currentVersionId)"
       >
         确认基于此版本发布

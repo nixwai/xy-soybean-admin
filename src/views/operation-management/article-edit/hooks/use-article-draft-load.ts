@@ -1,11 +1,15 @@
 import { getCurrentScope, onScopeDispose, ref } from 'vue';
 import { fetchArticleDraftDetail } from '@/service/api';
+import { useAuth } from '@/hooks/business/auth';
+import { ARTICLE_EDIT_PERMISSIONS } from '../config/article-permissions';
 import { isArticleDraft } from '../utils/article-draft';
 import { getArticleRequestError } from '../utils/article-error';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
 /** 加载指定草稿；重载失败时不会清空本地编辑内容。 */
-export function useArticleDraftLoad(canEdit: () => boolean) {
+export function useArticleDraftLoad() {
+  const { hasAuth } = useAuth();
+  const canEdit = () => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all');
   const store = useArticleDraftStore();
   const loading = ref(false);
   const errorText = ref<string | null>(null);

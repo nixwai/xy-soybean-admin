@@ -4,14 +4,19 @@ import { effectScope } from 'vue';
 import type { VNode } from 'vue';
 import type { ModalOptions } from 'naive-ui';
 import ts from 'typescript';
+import { PERMISSION_CODE } from '@/constants/permission';
 import { useArticleDraftEntry } from '@/views/operation-management/article/hooks/use-article-draft-entry';
 
-const { createDraft, openDraft, resetDraft } = vi.hoisted(() => ({
+const { createDraft, openDraft, resetDraft, push, hasAuth } = vi.hoisted(() => ({
   createDraft: vi.fn(),
   openDraft: vi.fn(),
-  resetDraft: vi.fn()
+  resetDraft: vi.fn(),
+  push: vi.fn(),
+  hasAuth: vi.fn()
 }));
 vi.mock('naive-ui', () => ({ NButton: 'button' }));
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
 vi.mock('@/service/api', () => ({
   fetchArticleDraftCreate: createDraft,
   fetchArticleDraftOpen: openDraft,
@@ -21,7 +26,6 @@ vi.mock('@/service/api', () => ({
 const draft = { id: 'd1', revision: 3 };
 
 function setup(confirmed = false) {
-  const navigate = vi.fn().mockResolvedValue(undefined);
   const confirmReplacement = vi.fn((options: ModalOptions) => {
     queueMicrotask(() => {
       const actions = options.action?.() as VNode[];
@@ -30,12 +34,13 @@ function setup(confirmed = false) {
     return { key: 'replacement', destroy: () => options.onAfterLeave?.() };
   });
   window.$modal = { create: confirmReplacement, destroyAll: vi.fn() };
-  return { ...useArticleDraftEntry(navigate), navigate, confirmReplacement };
+  return { ...useArticleDraftEntry(), confirmReplacement };
 }
 
 describe('进入文章编辑', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    hasAuth.mockReturnValue(true);
     delete window.$modal;
   });
 
@@ -47,12 +52,15 @@ describe('进入文章编辑', () => {
     const first = entry.create();
     await entry.create();
     expect(createDraft).toHaveBeenCalledTimes(1);
-    expect(entry.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(entry.pending.value).toBe(true);
 
     request.resolve({ data: draft, error: null });
     await first;
-    expect(entry.navigate).toHaveBeenCalledExactlyOnceWith('d1');
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: 'operation-management_article-edit',
+      query: { draftId: 'd1' }
+    });
     expect(entry.pending.value).toBe(false);
   });
 
@@ -62,7 +70,7 @@ describe('进入文章编辑', () => {
 
     await entry.create();
 
-    expect(entry.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(entry.pending.value).toBe(false);
   });
 
@@ -73,7 +81,10 @@ describe('进入文章编辑', () => {
     await entry.open('a1');
 
     expect(openDraft).toHaveBeenCalledExactlyOnceWith({ articleId: 'a1' });
-    expect(entry.navigate).toHaveBeenCalledExactlyOnceWith('d1');
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: 'operation-management_article-edit',
+      query: { draftId: 'd1' }
+    });
     expect(entry.confirmReplacement).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
   });
@@ -90,7 +101,10 @@ describe('进入文章编辑', () => {
     expect(openDraft).toHaveBeenCalledBefore(entry.confirmReplacement);
     expect(entry.confirmReplacement).toHaveBeenCalledBefore(resetDraft);
     expect(resetDraft).toHaveBeenCalledExactlyOnceWith({ id: 'd1', revision: 3, sourceVersionId: 'v1' });
-    expect(entry.navigate).toHaveBeenCalledExactlyOnceWith('d1');
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: 'operation-management_article-edit',
+      query: { draftId: 'd1' }
+    });
   });
 
   it('选择继续原草稿时不替换内容，替换冲突则保留当前界面', async () => {
@@ -99,12 +113,16 @@ describe('进入文章编辑', () => {
 
     await cancelled.open('a1', 'v1');
     expect(resetDraft).not.toHaveBeenCalled();
-    expect(cancelled.navigate).toHaveBeenCalledExactlyOnceWith('d1');
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: 'operation-management_article-edit',
+      query: { draftId: 'd1' }
+    });
 
+    push.mockClear();
     const confirmed = setup(true);
     resetDraft.mockResolvedValueOnce({ data: null, error: { response: { data: { code: 40902 } } } });
     await confirmed.open('a1', 'v1');
-    expect(confirmed.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(confirmed.pending.value).toBe(false);
   });
 
@@ -113,7 +131,10 @@ describe('进入文章编辑', () => {
 
     await entry.resume('d2');
 
-    expect(entry.navigate).toHaveBeenCalledExactlyOnceWith('d2');
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: 'operation-management_article-edit',
+      query: { draftId: 'd2' }
+    });
     expect(createDraft).not.toHaveBeenCalled();
     expect(openDraft).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
@@ -128,27 +149,39 @@ describe('进入文章编辑', () => {
     scope.stop();
     request.resolve({ data: draft, error: null });
     await creating;
-    expect(entry.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('无编辑权限时不执行草稿入口动作', async () => {
+    hasAuth.mockReturnValue(false);
+    const entry = setup();
+
+    await entry.create();
+    await entry.open('a1', 'v1');
+    await entry.resume('d1');
+
+    expect(hasAuth).toHaveBeenCalledWith(PERMISSION_CODE.ARTICLE_EDIT);
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(openDraft).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('权限在打开请求期间失效，不再重置草稿或跳转', async () => {
-    let permitted = true;
-    const navigate = vi.fn();
     const confirmation = vi.fn();
     window.$modal = { create: confirmation, destroyAll: vi.fn() };
-    const entry = useArticleDraftEntry(navigate, () => permitted);
+    const entry = useArticleDraftEntry();
     const response = Promise.withResolvers<{
       data: { draft: typeof draft; replacementRequired: boolean };
       error: null;
     }>();
     openDraft.mockReturnValueOnce(response.promise);
     const opening = entry.open('a1', 'v1');
-    permitted = false;
+    hasAuth.mockReturnValue(false);
     response.resolve({ data: { draft, replacementRequired: true }, error: null });
     await opening;
     expect(confirmation).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('历史抽屉关闭或切换目标后，不再应用上一个进入动作的迟到结果', async () => {
@@ -164,7 +197,7 @@ describe('进入文章编辑', () => {
     await opening;
     expect(entry.confirmReplacement).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
-    expect(entry.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     expect(entry.pending.value).toBe(false);
   });
 
@@ -177,11 +210,11 @@ describe('进入文章编辑', () => {
     await entry.open('a1', 'v1');
     expect(entry.confirmReplacement).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
-    expect(entry.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
     openDraft.mockResolvedValueOnce({ data: { replacementRequired: true, draft }, error: null });
     resetDraft.mockResolvedValueOnce({ data: { id: 'wrong-draft', revision: 4 }, error: null });
     await entry.open('a1', 'v1');
-    expect(entry.navigate).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('已验证草稿以类型谓词收窄，不再依赖非空断言', () => {
