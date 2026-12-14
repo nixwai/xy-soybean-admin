@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useElementSize } from '@vueuse/core';
 import { NAlert, NSpin } from 'naive-ui';
 import { useAuth } from '@/hooks/business/auth';
 import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from './config/article-permissions';
@@ -25,6 +26,9 @@ import ArticleStatus from './components/article-status.vue';
 const store = useArticleDraftStore();
 const route = useRoute();
 const { hasAuth } = useAuth();
+
+/** 用页头的实际高度为预览和正文工具栏留出空间。 */
+const { height: headerHeight } = useElementSize(useTemplateRef('editorHeader'), undefined, { box: 'border-box' });
 
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
 const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
@@ -94,8 +98,12 @@ onBeforeUnmount(() => {
 <template>
   <NSpin :show="loading" :aria-busy="loading" class="mx-auto w-full max-w-1360px" description="正在加载文章草稿">
     <!-- 加载时同时阻止指针与键盘操作，不卸载原表单。 -->
-    <div :inert.prop="loading" :class="{ 'min-h-192px': loading }">
-      <ArticleEditorHeader>
+    <div
+      :inert.prop="loading"
+      :class="{ 'min-h-192px': loading }"
+      :style="{ '--article-editor-header-height': `${headerHeight}px` }"
+    >
+      <ArticleEditorHeader ref="editorHeader" class="article-editor-header sticky z-10 mb-16px">
         <template #title>编辑文章</template>
         <template #status>
           <ArticleStatus v-if="store.draft" :working="publishing" :autosave-paused="autosavePaused" />
@@ -170,7 +178,7 @@ onBeforeUnmount(() => {
             <ArticleCover :disabled="fieldsDisabled" />
             <ArticleBody :disabled="fieldsDisabled" />
           </section>
-          <ArticlePreview />
+          <ArticlePreview class="article-editor-preview sticky" />
         </div>
       </template>
 
@@ -194,3 +202,13 @@ onBeforeUnmount(() => {
     </div>
   </NSpin>
 </template>
+
+<style scoped>
+.article-editor-header {
+  top: var(--soy-content-sticky-top, 0px);
+}
+
+.article-editor-preview {
+  top: calc(var(--soy-content-sticky-top, 0px) + var(--article-editor-header-height));
+}
+</style>

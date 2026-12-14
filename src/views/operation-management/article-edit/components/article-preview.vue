@@ -25,8 +25,6 @@ const store = useArticleDraftStore();
 
 <style scoped>
 .article-preview {
-  position: sticky;
-  top: 16px;
   min-width: 0;
   padding: 20px 8px 24px;
 }
@@ -34,8 +32,7 @@ const store = useArticleDraftStore();
 .phone {
   position: relative;
   width: min(100%, 328px);
-  height: min(650px, 72vh);
-  min-height: 440px;
+  height: clamp(300px, 72vh, 600px);
   margin: auto;
   padding: 8px;
   border: 1px solid #404850;

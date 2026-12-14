@@ -36,6 +36,12 @@ export function useArticleEditor() {
     if (!isCurrent()) return;
     editor.value = instance;
     failed.value = false;
+
+    // 工具栏由页面样式吸顶，避免编辑器聚焦时将它固定到页头背后。
+    const { stickyPanel } = instance.ui.view;
+    stickyPanel.unbind('isActive');
+    stickyPanel.isActive = false;
+
     instance.editing.view.change(writer => {
       const root = instance.editing.view.document.getRoot();
       if (root) writer.setAttribute('aria-label', '文章正文', root);

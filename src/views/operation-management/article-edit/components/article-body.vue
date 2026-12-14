@@ -36,8 +36,45 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
 </template>
 
 <style scoped>
+.article-body-card {
+  /* 滚动到底时，内容卡片正好占满吸顶页头以下的剩余空间。 */
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  height: calc(
+    100dvh - var(--soy-header-height, 0px) - var(--soy-tab-height, 0px) - var(--article-editor-header-height, 0px) -
+      28px
+  );
+}
+
+.article-body-card :deep(.n-card-content) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.article-body-card :deep(.ck-editor__top) {
+  position: sticky;
+  z-index: 2;
+  top: calc(var(--soy-content-sticky-top, 0px) + var(--article-editor-header-height, 0px));
+}
+
+.article-body-card :deep(.ck.ck-editor) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.article-body-card :deep(.ck-editor__main) {
+  flex: 1;
+  min-height: 0;
+}
+
 .article-body-card :deep(.ck-editor__editable_inline) {
-  min-height: 304px;
+  height: 100%;
+  overflow-y: auto;
   overflow-wrap: anywhere;
 }
 

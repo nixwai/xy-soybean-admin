@@ -86,7 +86,7 @@ function mountEditor(permissions: readonly string[]) {
   fetchArticleDraftDetail.mockResolvedValue({ data: draft, error: null });
   const pinia = createPinia();
   const root = mount(createApp(ArticleEdit).use(pinia));
-  const header = () => root.querySelector('h1')?.parentElement?.parentElement;
+  const header = () => root.querySelector('header');
   const visibleActions = () =>
     [...(header()?.querySelectorAll('button') ?? [])]
       .filter(button => button.style.display !== 'none')
@@ -107,7 +107,9 @@ describe('文章编辑页头', () => {
           })
       })
     );
-    expect(root.querySelector('h1')?.textContent).toBe('自定义标题');
+    const header = root.querySelector('header.n-card');
+    expect(header).not.toBeNull();
+    expect(header?.querySelector('h1')?.textContent).toBe('自定义标题');
     expect(root.querySelector('span')?.parentElement).toBe(root.querySelector('h1')?.parentElement);
     expect([...root.querySelectorAll('button')].map(button => button.textContent)).toEqual(['自定义操作']);
   });

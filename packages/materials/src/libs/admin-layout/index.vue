@@ -71,6 +71,12 @@ const isHorizontal = computed(() => props.mode === 'horizontal');
 
 const fixedHeaderAndTab = computed(() => props.fixedTop || (isHorizontal.value && isWrapperScroll.value));
 
+/** 整体滚动时，内容吸顶需避开悬浮的全局页头和标签栏。 */
+const contentStickyTop = computed(() => {
+  if (!isWrapperScroll.value || !fixedHeaderAndTab.value) return 0;
+  return (showHeader.value && !props.fullContent ? props.headerHeight : 0) + (showTab.value ? props.tabHeight : 0);
+});
+
 // css
 const leftGapClass = computed(() => {
   if (!props.fullContent && showSider.value) {
@@ -204,6 +210,7 @@ function handleClickMask() {
         :id="isContentScroll ? scrollElId : undefined"
         class="flex flex-col flex-grow"
         :class="[commonClass, contentClass, leftGapClass, { 'overflow-y-auto': isContentScroll }]"
+        :style="{ '--soy-content-sticky-top': `${contentStickyTop}px` }"
       >
         <slot></slot>
       </main>
