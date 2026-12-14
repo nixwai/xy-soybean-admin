@@ -172,7 +172,10 @@ onBeforeUnmount(() => {
           <NAlert v-else-if="stage === 'idle' && publishMessage" type="error">{{ publishMessage }}</NAlert>
           <NAlert v-else-if="stage === 'published'" type="success">文章已发布，可以返回文章列表。</NAlert>
         </div>
-        <div :key="store.session" class="grid grid-cols-[minmax(0,1fr)_minmax(300px,34%)] items-start gap-24px">
+        <div
+          :key="store.session"
+          class="article-editor-layout grid grid-cols-[minmax(0,1fr)_minmax(300px,34%)] items-start gap-24px"
+        >
           <section class="min-w-0 grid grid-cols-[minmax(0,1fr)] gap-12px" aria-label="编辑内容">
             <ArticleBasics :disabled="fieldsDisabled" />
             <ArticleCover :disabled="fieldsDisabled" />
@@ -210,5 +213,25 @@ onBeforeUnmount(() => {
 
 .article-editor-preview {
   top: calc(var(--soy-content-sticky-top, 0px) + var(--article-editor-header-height));
+}
+
+.article-editor-layout :deep(.ck-content :is(h1, h2, h3, h4)) {
+  font-weight: 600;
+}
+
+.article-editor-layout :deep(.ck-content h1) {
+  font-size: 1.75em;
+}
+
+.article-editor-layout :deep(.ck-content h2) {
+  font-size: 1.5em;
+}
+
+.article-editor-layout :deep(.ck-content h3) {
+  font-size: 1.25em;
+}
+
+.article-editor-layout :deep(.ck-content h4) {
+  font-size: 1.125em;
 }
 </style>

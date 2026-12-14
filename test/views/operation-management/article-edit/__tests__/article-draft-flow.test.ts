@@ -175,6 +175,20 @@ describe('文章草稿保存和发布', () => {
     expect(store.publishIssue).toBe('请填写文章标题');
   });
 
+  it('预览直接使用新草稿中的编号标记，仅保留列表项支持的样式类', () => {
+    const { store } = setup();
+    const bodyHtml =
+      '<ol start="4"><li class="ck-list-marker-bold ck-list-marker-italic unrelated"><strong><i>列表项</i></strong></li></ol><p class="ck-list-marker-bold">正文</p>';
+    const expected =
+      '<ol start="4"><li class="ck-list-marker-bold ck-list-marker-italic"><strong><i>列表项</i></strong></li></ol><p>正文</p>';
+    store.setForm({ bodyHtml });
+    expect(store.body.html).toBe(expected);
+
+    store.openDraft({ ...initial, bodyHtml: expected });
+    expect(store.body.html).toBe(expected);
+    expect(store.isDirty).toBe(false);
+  });
+
   it('在途保存只确认提交的快照；下一次保存串行携带新版 revision 和全表单', async () => {
     const { store, save } = setup();
     const response = deferred<ReturnType<typeof ok<Api.Article.Draft>>>();

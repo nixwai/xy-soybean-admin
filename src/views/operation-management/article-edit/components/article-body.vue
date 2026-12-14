@@ -78,6 +78,16 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
   overflow-wrap: anywhere;
 }
 
+.article-body-card :deep(.ck-content figure.image) {
+  width: min(300px, 100%);
+  margin-inline: 0 auto;
+}
+
+.article-body-card :deep(.ck-content figure.image > img) {
+  width: 100%;
+  height: auto;
+}
+
 .article-body-card :deep(.ck-content ol),
 .article-body-card :deep(.ck-content ul) {
   padding-inline-start: 1.6em;

@@ -6,6 +6,7 @@ import { isArticleImageUrl } from './article-image-url';
 const tags = [
   'p',
   'br',
+  'h1',
   'h2',
   'h3',
   'h4',
@@ -60,6 +61,7 @@ const contentClasses = new Set([
   'image-style-side',
   'table'
 ]);
+const listMarkerClasses = new Set(['ck-list-marker-bold', 'ck-list-marker-italic']);
 const invisibleMarkers = /[\p{White_Space}\p{Cf}]/gu;
 
 function parseArticleHtml(html: string) {
@@ -84,7 +86,9 @@ function cleanStyle(element: HTMLElement) {
 
 function cleanPresentation(element: HTMLElement) {
   cleanStyle(element);
-  const classes = [...element.classList].filter(name => contentClasses.has(name));
+  const classes = [...element.classList].filter(
+    name => contentClasses.has(name) || (element.localName === 'li' && listMarkerClasses.has(name))
+  );
   if (classes.length) element.setAttribute('class', classes.join(' '));
   else element.removeAttribute('class');
   for (const name of ['width', 'height', 'colspan', 'rowspan', 'start']) {

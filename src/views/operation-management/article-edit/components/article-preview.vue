@@ -77,6 +77,7 @@ const store = useArticleDraftStore();
   min-height: 0;
   flex: 1;
   overflow: auto;
+  scrollbar-width: none;
   padding: 20px 17px;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
@@ -138,6 +139,11 @@ const store = useArticleDraftStore();
 .phone-body :deep(figure) {
   margin: 12px 0;
   overflow: auto;
+}
+
+.phone-body :deep(figure.image:not([class*='image-style-'])),
+.phone-body :deep(figure.image:not([class*='image-style-']) > img) {
+  width: 100%;
 }
 
 .phone-body :deep(table) {
