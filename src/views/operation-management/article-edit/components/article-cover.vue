@@ -31,7 +31,7 @@ function handleDrop(event: DragEvent) {
         <img v-if="store.displayCoverUrl" :src="store.displayCoverUrl" alt="当前封面" referrerpolicy="no-referrer" />
         <NText v-else depth="3">暂无封面</NText>
       </div>
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 flex flex-1">
         <input
           ref="coverFileInputRef"
           type="file"
@@ -54,22 +54,23 @@ function handleDrop(event: DragEvent) {
           @drop.prevent.stop="handleDrop"
           @click="coverFileInputRef?.click()"
         >
-          {{ uploading ? '正在上传封面…' : store.displayCoverUrl ? '点击或拖入新封面' : '点击上传或将图片拖到此处' }}
+          {{ uploading ? '正在上传封面…' : '点击上传或将图片拖到此处' }}
         </NButton>
-        <div class="mt-8px flex items-center justify-between gap-12px">
-          <NText id="article-cover-hint" depth="3" class="text-12px">单张 JPG / PNG，不超过 5 MiB</NText>
-          <NButton
-            v-if="store.displayCoverUrl"
-            text
-            size="tiny"
-            :disabled="disabled"
-            @click="store.setForm({ coverUrl: null })"
-          >
-            移除封面
-          </NButton>
-        </div>
-        <NText v-if="errorText" type="error" class="mt-8px block" role="alert">{{ errorText }}</NText>
       </div>
+    </div>
+    <div class="mt-8px flex items-center justify-between gap-12px">
+      <NText v-if="errorText" type="error" class="text-12px" role="alert">{{ errorText }}</NText>
+      <NText v-else id="article-cover-hint" depth="3" class="text-12px">单张 JPG / PNG，不超过 5 MiB</NText>
+      <NButton
+        v-if="store.displayCoverUrl"
+        text
+        size="tiny"
+        type="error"
+        :disabled="disabled"
+        @click="store.setForm({ coverUrl: null })"
+      >
+        移除封面
+      </NButton>
     </div>
   </NCard>
 </template>
@@ -77,13 +78,13 @@ function handleDrop(event: DragEvent) {
 <style scoped>
 .cover-layout {
   display: flex;
-  align-items: center;
   gap: 16px;
 }
 
 .cover-thumb {
+  position: relative;
   display: grid;
-  width: clamp(100px, 30%, 168px);
+  width: clamp(100px, 50%, 268px);
   aspect-ratio: 16 / 9;
   place-items: center;
   overflow: hidden;
@@ -92,12 +93,15 @@ function handleDrop(event: DragEvent) {
 }
 
 .cover-thumb img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 
 .cover-zone {
-  min-height: 58px;
+  height: auto;
 }
 </style>

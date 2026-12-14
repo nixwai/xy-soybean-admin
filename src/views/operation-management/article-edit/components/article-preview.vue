@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { NTag } from 'naive-ui';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
 const store = useArticleDraftStore();
@@ -7,24 +6,12 @@ const store = useArticleDraftStore();
 
 <template>
   <aside class="article-preview" aria-labelledby="article-preview-heading">
-    <div class="mb-16px flex items-center justify-center gap-10px">
-      <h2 id="article-preview-heading" class="text-16px font-600">移动端预览</h2>
-      <NTag size="small" type="success" :bordered="false" round>实时</NTag>
-    </div>
     <div class="phone">
       <div class="phone-screen">
         <div class="phone-nav">文章详情</div>
         <div class="phone-scroll" tabindex="0" role="region" aria-label="预览文章内容">
           <article>
-            <div v-if="store.categoryName" class="phone-category">{{ store.categoryName }}</div>
             <h3 class="phone-title">{{ store.form.title.trim() || '文章标题' }}</h3>
-            <img
-              v-if="store.displayCoverUrl"
-              :src="store.displayCoverUrl"
-              class="phone-cover"
-              alt="文章封面"
-              referrerpolicy="no-referrer"
-            />
             <p v-if="store.form.summary" class="phone-summary">{{ store.form.summary }}</p>
             <!-- eslint-disable-next-line vue/no-v-html -->
             <div v-if="store.body.html" class="ck-content phone-body" v-html="store.body.html"></div>
