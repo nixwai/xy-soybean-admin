@@ -1,13 +1,11 @@
-import { getCurrentInstance, getCurrentScope, h, nextTick, onActivated, onDeactivated, onScopeDispose, ref } from 'vue';
+import { h, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { NButton } from 'naive-ui';
-import type { ModalReactive } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleDraftCreate, fetchArticleDraftOpen, fetchArticleDraftReset } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 
 type DraftReplacementChoice = boolean | null;
-type ResolveChoice = (choice: DraftReplacementChoice) => void;
 
 function isDraftTarget(data: Api.Article.Draft | null | undefined): data is Api.Article.Draft {
   return Boolean(
@@ -21,79 +19,69 @@ export function useArticleDraftEntry() {
   const { hasAuth } = useAuth();
   const canEnter = () => hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
   const pending = ref(false);
-  let active = true;
   let generation = 0;
-  let pendingReplacement: ResolveChoice | undefined;
-  let replacementDialog: ModalReactive | undefined;
+  let dismissReplacement: (() => void) | undefined;
 
   /** 作废旧入口响应并取消待确认的替换，不改动已保存的草稿。 */
   function invalidate() {
     generation += 1;
-    if (pendingReplacement) chooseReplacement(pendingReplacement, null);
+    dismissReplacement?.();
     pending.value = false;
   }
 
-  function stop() {
-    active = false;
-    invalidate();
-  }
-
-  if (getCurrentScope()) onScopeDispose(stop);
-  if (getCurrentInstance()) {
-    onActivated(() => {
-      active = true;
-    });
-    onDeactivated(stop);
-  }
-
-  function settleReplacement(resolve: ResolveChoice, choice: DraftReplacementChoice) {
-    if (pendingReplacement !== resolve) return false;
-    pendingReplacement = undefined;
-    resolve(choice);
-    return true;
-  }
-
-  function chooseReplacement(resolve: ResolveChoice, choice: DraftReplacementChoice) {
-    if (settleReplacement(resolve, choice) && replacementDialog) void nextTick(replacementDialog.destroy);
-  }
+  onDeactivated(invalidate);
+  onBeforeUnmount(invalidate);
 
   /** 替换确认未退场时忽略新请求；关闭或取消返回 null。 */
   function confirmReplacement() {
     const modal = window.$modal;
-    if (replacementDialog || !modal) return Promise.resolve(null);
+    if (dismissReplacement || !modal) return Promise.resolve(null);
 
     return new Promise<DraftReplacementChoice>(resolve => {
-      pendingReplacement = resolve;
-      replacementDialog = modal.create({
+      let settled = false;
+      const dialog = modal.create({
         preset: 'dialog',
         type: 'warning',
         title: '这篇文章已有草稿',
         maskClosable: false,
         content: '使用选中的历史版本将替换当前草稿内容，已发布版本不受影响。也可以保留并继续编辑原草稿。',
         action: () => [
-          h(NButton, { onClick: () => chooseReplacement(resolve, null) }, () => '取消'),
-          h(NButton, { onClick: () => chooseReplacement(resolve, false) }, () => '继续原草稿'),
-          h(NButton, { type: 'warning', onClick: () => chooseReplacement(resolve, true) }, () => '替换草稿')
+          h(NButton, { onClick: () => choose(null) }, () => '取消'),
+          h(NButton, { onClick: () => choose(false) }, () => '继续原草稿'),
+          h(NButton, { type: 'warning', onClick: () => choose(true) }, () => '替换草稿')
         ],
         onUpdateShow(visible) {
-          if (!visible) settleReplacement(resolve, null);
+          if (!visible) settle(null);
         },
         onBeforeLeave() {
-          settleReplacement(resolve, null);
+          settle(null);
         },
         onAfterLeave() {
-          replacementDialog = undefined;
+          dismissReplacement = undefined;
         }
       });
+
+      dismissReplacement = () => choose(null);
+
+      function settle(choice: DraftReplacementChoice) {
+        if (settled) return false;
+        settled = true;
+        resolve(choice);
+        return true;
+      }
+
+      function choose(choice: DraftReplacementChoice) {
+        if (settle(choice)) void nextTick(dialog.destroy);
+      }
     });
   }
 
   // 多个入口共用同一个锁，避免重复创建或并发切换草稿。
   async function enter(resolveDraftId: (isCurrent: () => boolean) => Promise<string | undefined> | string) {
-    if (pending.value || !active || !canEnter()) return;
+    if (pending.value || !canEnter()) return;
 
     const current = generation;
-    const isCurrent = () => active && canEnter() && generation === current;
+    const isCurrent = () => generation === current && canEnter();
     pending.value = true;
     try {
       const id = await resolveDraftId(isCurrent);

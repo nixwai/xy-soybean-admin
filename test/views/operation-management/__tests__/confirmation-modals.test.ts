@@ -64,6 +64,9 @@ function mountModalOwner<T>(setup: () => T, cached = false) {
     owner,
     unmountOwner: () => {
       visible.value = false;
+    },
+    remountOwner: () => {
+      visible.value = true;
     }
   };
 }
@@ -192,16 +195,24 @@ describe('按需创建的确认弹窗', () => {
     expect(owner.pending.value).toBe(false);
   });
 
-  it('缓存页面停用时取消确认，且不再接受进入请求', async () => {
-    const { owner, unmountOwner } = mountDraftEntry(true);
+  it('缓存页面停用时取消确认，重新激活后可继续进入编辑', async () => {
+    const { owner, unmountOwner, remountOwner } = mountDraftEntry(true);
     const opening = owner.open('article-1', 'version-1');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
     unmountOwner();
     await opening;
     await expectModalClosed('这篇文章已有草稿');
-    await owner.open('article-2', 'version-2');
-    expect(api.fetchArticleDraftOpen).toHaveBeenCalledTimes(1);
+    expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+    expect(owner.pending.value).toBe(false);
+
+    remountOwner();
+    await nextTick();
+    await owner.resume('draft-2');
+    expect(push).toHaveBeenCalledExactlyOnceWith({
+      name: 'operation-management_article-edit',
+      query: { draftId: 'draft-2' }
+    });
   });
 
   it('发布确认实时校验草稿内容，并独立响应禁用状态', async () => {

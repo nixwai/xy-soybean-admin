@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { effectScope } from 'vue';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from 'vue';
 import type { VNode } from 'vue';
 import type { ModalOptions } from 'naive-ui';
 import ts from 'typescript';
@@ -24,6 +25,25 @@ vi.mock('@/service/api', () => ({
 }));
 
 const draft = { id: 'd1', revision: 3 };
+const mountedApps = new Set<ReturnType<typeof createApp>>();
+
+function mountEntry() {
+  let entry!: ReturnType<typeof useArticleDraftEntry>;
+  const app = createApp({
+    setup() {
+      entry = useArticleDraftEntry();
+      return () => null;
+    }
+  });
+  app.mount(document.createElement('div'));
+  mountedApps.add(app);
+  return {
+    ...entry,
+    unmount: () => {
+      if (mountedApps.delete(app)) app.unmount();
+    }
+  };
+}
 
 function setup(confirmed = false) {
   const confirmReplacement = vi.fn((options: ModalOptions) => {
@@ -34,7 +54,7 @@ function setup(confirmed = false) {
     return { key: 'replacement', destroy: () => options.onAfterLeave?.() };
   });
   window.$modal = { create: confirmReplacement, destroyAll: vi.fn() };
-  return { ...useArticleDraftEntry(), confirmReplacement };
+  return { ...mountEntry(), confirmReplacement };
 }
 
 describe('进入文章编辑', () => {
@@ -42,6 +62,10 @@ describe('进入文章编辑', () => {
     vi.resetAllMocks();
     hasAuth.mockReturnValue(true);
     delete window.$modal;
+  });
+  afterEach(() => {
+    mountedApps.forEach(app => app.unmount());
+    mountedApps.clear();
   });
 
   it('创建期间忽略重复点击，成功后才用后端草稿 ID 跳转', async () => {
@@ -139,14 +163,12 @@ describe('进入文章编辑', () => {
     expect(openDraft).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
   });
-  it('列表作用域已销毁时，迟到的新建响应不能再跳转', async () => {
-    const scope = effectScope();
-    const entry = scope.run(() => setup());
-    if (!entry) throw new Error('未创建列表作用域');
+  it('文章列表卸载时，迟到的新建响应不能再跳转', async () => {
+    const entry = setup();
     const request = Promise.withResolvers<{ data: typeof draft; error: null }>();
     createDraft.mockReturnValueOnce(request.promise);
     const creating = entry.create();
-    scope.stop();
+    entry.unmount();
     request.resolve({ data: draft, error: null });
     await creating;
     expect(push).not.toHaveBeenCalled();
@@ -169,7 +191,7 @@ describe('进入文章编辑', () => {
   it('权限在打开请求期间失效，不再重置草稿或跳转', async () => {
     const confirmation = vi.fn();
     window.$modal = { create: confirmation, destroyAll: vi.fn() };
-    const entry = useArticleDraftEntry();
+    const entry = mountEntry();
     const response = Promise.withResolvers<{
       data: { draft: typeof draft; replacementRequired: boolean };
       error: null;
@@ -201,6 +223,22 @@ describe('进入文章编辑', () => {
     expect(entry.pending.value).toBe(false);
   });
 
+  it('替换请求在途时作废入口，迟到成功结果不触发跳转', async () => {
+    const entry = setup(true);
+    const response = Promise.withResolvers<{ data: typeof draft; error: null }>();
+    openDraft.mockResolvedValueOnce({ data: { draft, replacementRequired: true }, error: null });
+    resetDraft.mockReturnValueOnce(response.promise);
+
+    const opening = entry.open('a1', 'v1');
+    await vi.waitFor(() => expect(resetDraft).toHaveBeenCalledOnce());
+    entry.invalidate();
+    response.resolve({ data: { ...draft, revision: 4 }, error: null });
+
+    await opening;
+    expect(push).not.toHaveBeenCalled();
+    expect(entry.pending.value).toBe(false);
+  });
+
   it('打开和替换返回非法草稿信息时不导航，也不发送重置请求', async () => {
     const entry = setup(true);
     openDraft.mockResolvedValueOnce({
@@ -218,13 +256,7 @@ describe('进入文章编辑', () => {
   });
 
   it('已验证草稿以类型谓词收窄，不再依赖非空断言', () => {
-    const source = readFileSync(
-      new URL(
-        '../../../../../src/views/operation-management/article/hooks/use-article-draft-entry.ts',
-        import.meta.url
-      ),
-      'utf8'
-    );
+    const source = readFileSync('src/views/operation-management/article/hooks/use-article-draft-entry.ts', 'utf8');
     const ast = ts.createSourceFile('draft-entry.ts', source, ts.ScriptTarget.Latest, true);
     const guard = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'isDraftTarget');
     if (!guard || !ts.isFunctionDeclaration(guard)) throw new Error('缺少草稿目标校验');
