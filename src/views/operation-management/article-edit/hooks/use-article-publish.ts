@@ -86,6 +86,7 @@ export function useArticlePublish({ save, onPublished }: PublishOptions) {
     if (!error && isPublishResponse(data)) {
       pending = null;
       store.setPublishState({ stage: 'published', message: null });
+      window.$message?.success('文章发布成功');
       onPublished(data);
       return true;
     }

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reactive } from 'vue';
+import { createApp, h, reactive } from 'vue';
+import { RouterView, createMemoryHistory, createRouter, isNavigationFailure } from 'vue-router';
 import { createPinia, setActivePinia } from 'pinia';
 import { PERMISSION_CODE } from '@/constants/permission';
+import { createPageReloadGuards } from '@/store/modules/app/utils/reload-guards';
 import { ARTICLE_TITLE_LIMIT } from '@/views/operation-management/article-edit/config/article-limits';
 import { useArticleAutosave } from '@/views/operation-management/article-edit/hooks/use-article-autosave';
 import { useArticleDraftLoad } from '@/views/operation-management/article-edit/hooks/use-article-draft-load';
@@ -20,6 +22,10 @@ const api = vi.hoisted(() => ({
 const { hasAuth } = vi.hoisted(() => ({ hasAuth: vi.fn() }));
 vi.mock('@/service/api', () => api);
 vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
+vi.mock('@/store/modules/app', () => ({ useAppStore: () => ({ registerPageReloadGuard }) }));
+
+let registerPageReloadGuard: ReturnType<typeof createPageReloadGuards>['register'];
+let unmountEditor: (() => void) | undefined;
 
 const overlongTitle = '长'.repeat(ARTICLE_TITLE_LIMIT + 1);
 const initial: Api.Article.Draft = {
@@ -70,6 +76,58 @@ function setup() {
   return { store, access, ...here, publisher, onPublished };
 }
 
+async function mountLeave(options: Parameters<typeof useArticleLeave>[0]) {
+  const reload = createPageReloadGuards();
+  registerPageReloadGuard = reload.register;
+  const navigationError = new Error('目标路由加载失败');
+  let leave!: ReturnType<typeof useArticleLeave>;
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/edit',
+        component: {
+          setup() {
+            leave = useArticleLeave(options);
+            return () => null;
+          }
+        }
+      },
+      { path: '/list', component: { render: () => null } },
+      { path: '/broken', component: () => Promise.reject(navigationError) }
+    ]
+  });
+  const { afterEach: routerAfterEach, onError } = router;
+  const removeAfterEach = vi.fn<() => void>();
+  const removeOnError = vi.fn<() => void>();
+  vi.spyOn(router, 'afterEach').mockImplementation(callback =>
+    removeAfterEach.mockImplementation(routerAfterEach(callback))
+  );
+  vi.spyOn(router, 'onError').mockImplementation(callback => removeOnError.mockImplementation(onError(callback)));
+  await router.push('/edit?draftId=draft-1');
+  const app = createApp({ render: () => h(RouterView) }).use(router);
+  app.mount(document.createElement('div'));
+  unmountEditor = () => {
+    app.unmount();
+    unmountEditor = undefined;
+  };
+  return {
+    leave,
+    router,
+    reload: reload.check,
+    navigationError,
+    unmount: unmountEditor,
+    removeAfterEach,
+    removeOnError
+  };
+}
+
+function dispatchBeforeUnload() {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 const published = ok({ articleId: 'article-1', versionId: 'published-1', version: 3 });
 
 function online(id: string, version: number) {
@@ -82,7 +140,10 @@ describe('文章草稿保存和发布', () => {
     vi.resetAllMocks();
     hasAuth.mockReturnValue(true);
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    unmountEditor?.();
+    vi.useRealTimers();
+  });
 
   it('正文分析独立缓存，校验随表单和已登记图片更新', () => {
     const { store } = setup();
@@ -353,30 +414,26 @@ describe('文章草稿保存和发布', () => {
     const saving = save('manual');
     store.setForm({ title: initial.title });
     expect(store.isDirty).toBe(false);
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => true });
-    const event = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
-    leave.beforeUnload(event);
-    expect(event.defaultPrevented).toBe(true);
+    await mountLeave({ save, waitForSave, canSave: () => true });
+    expect(dispatchBeforeUnload()).toBe(true);
     response.resolve(ok({ ...initial, title: '已提交在途的标题', revision: 8 }));
     await saving;
     expect(store.isDirty).toBe(true);
   });
 
-  it('发布在途阻止刷新，避免用户误认为发布尚未开始', () => {
+  it('发布在途阻止刷新，避免用户误认为发布尚未开始', async () => {
     const { store, save, waitForSave } = setup();
     store.setPublishState({ busy: true });
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => false });
-    const event = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
-    leave.beforeUnload(event);
-    expect(event.defaultPrevented).toBe(true);
+    await mountLeave({ save, waitForSave, canSave: () => false });
+    expect(dispatchBeforeUnload()).toBe(true);
   });
 
   it('离开有改动的页面先自动保存，成功后直接放行而不弹确认', async () => {
     const { store, save, waitForSave } = setup();
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => true });
+    const { leave, router } = await mountLeave({ save, waitForSave, canSave: () => true });
     store.setForm({ title: '离开前的最新标题' });
     api.fetchArticleDraftSave.mockResolvedValueOnce(ok({ ...initial, title: '离开前的最新标题', revision: 8 }));
-    expect(await leave.request()).toBe(true);
+    expect(await router.push('/list')).toBeUndefined();
     expect(leave.show.value).toBe(false);
     expect(store.isDirty).toBe(false);
     expect(api.fetchArticleDraftSave).toHaveBeenCalledExactlyOnceWith(
@@ -386,28 +443,69 @@ describe('文章草稿保存和发布', () => {
 
   it('保存失败保留内存和修订号；离开可再次尝试保存或明确放弃', async () => {
     const { store, save, waitForSave } = setup();
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => true });
+    const { leave, router } = await mountLeave({ save, waitForSave, canSave: () => true });
     store.setForm({ title: '本地未保存' });
     api.fetchArticleDraftSave.mockResolvedValueOnce(failure(500));
-    const route = leave.request();
+    const navigation = router.push('/edit?draftId=draft-2');
     await vi.waitFor(() => expect(leave.show.value).toBe(true));
     expect(store.form.title).toBe('本地未保存');
     expect(store.draft?.revision).toBe(7);
     expect(store.saveIssue?.kind).toBe('failure');
-    const refresh = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
-    leave.beforeUnload(refresh);
-    expect(refresh.defaultPrevented).toBe(true);
+    expect(dispatchBeforeUnload()).toBe(true);
     api.fetchArticleDraftSave.mockResolvedValueOnce(ok({ ...initial, revision: 8 }));
     expect(await leave.saveAndLeave()).toBe(true);
-    expect(await route).toBe(true);
-    leave.finishNavigation();
+    expect(await navigation).toBeUndefined();
+    expect(leave.leaving.value).toBe(false);
     store.setForm({ title: '另一未保存修改' });
     api.fetchArticleDraftSave.mockResolvedValueOnce(failure(500));
-    const discard = leave.request();
+    const discard = router.push('/list');
     await vi.waitFor(() => expect(leave.show.value).toBe(true));
     leave.discard();
-    expect(await discard).toBe(true);
+    expect(await discard).toBeUndefined();
     expect(api.fetchArticleDraftSave).toHaveBeenCalledTimes(3);
+  });
+
+  it('同一草稿仅更新查询时不拦截，发布后仍拦截有未保存状态的换稿', async () => {
+    const { store, save, waitForSave } = setup();
+    const { leave, router, reload } = await mountLeave({ save, waitForSave, canSave: () => false });
+    store.setForm({ title: '本地修改' });
+    expect(await router.push('/edit?draftId=draft-1&other=1')).toBeUndefined();
+    expect(leave.show.value).toBe(false);
+
+    const refreshing = reload();
+    await vi.waitFor(() => expect(leave.show.value).toBe(true));
+    leave.cancel();
+    expect(await refreshing).toBe(false);
+
+    store.setPublishState({ stage: 'published' });
+    expect(await reload()).toBe(true);
+    const switching = router.push('/edit?draftId=draft-2');
+    await vi.waitFor(() => expect(leave.show.value).toBe(true));
+    leave.cancel();
+    expect(isNavigationFailure(await switching)).toBe(true);
+    expect(await router.push('/list')).toBeUndefined();
+  });
+
+  it('导航抛错释放离开状态，卸载清理刷新保护并结清等待中的确认', async () => {
+    const { store, save, waitForSave } = setup();
+    const { leave, router, reload, navigationError, unmount, removeAfterEach, removeOnError } = await mountLeave({
+      save,
+      waitForSave,
+      canSave: () => false
+    });
+    await expect(router.push('/broken')).rejects.toBe(navigationError);
+    expect(leave.leaving.value).toBe(false);
+
+    store.setForm({ title: '本地修改' });
+    const refreshing = reload();
+    await vi.waitFor(() => expect(leave.show.value).toBe(true));
+    expect(dispatchBeforeUnload()).toBe(true);
+    unmount();
+    expect(removeAfterEach).toHaveBeenCalledOnce();
+    expect(removeOnError).toHaveBeenCalledOnce();
+    expect(await refreshing).toBe(false);
+    expect(await reload()).toBe(true);
+    expect(dispatchBeforeUnload()).toBe(false);
   });
 
   it('40902 阻止重试旧修订和自动重载，新服务器草稿只有成功加载后才替换内存', async () => {
@@ -614,34 +712,39 @@ describe('文章草稿保存和发布', () => {
   it('离开等待保存期间切换会话，不再放行旧页面的请求', async () => {
     const { store } = setup();
     const pending = deferred<void>();
-    const leave = useArticleLeave({ save: vi.fn(), waitForSave: () => pending.promise, canSave: () => true });
-    const leaving = leave.request();
+    const { leave, router } = await mountLeave({
+      save: vi.fn(),
+      waitForSave: () => pending.promise,
+      canSave: () => true
+    });
+    const leaving = router.push('/list');
+    await vi.waitFor(() => expect(leave.leaving.value).toBe(true));
     store.openDraft({ ...initial, id: 'new-context' });
     pending.resolve();
-    expect(await leaving).toBe(false);
+    expect(isNavigationFailure(await leaving)).toBe(true);
     expect(leave.leaving.value).toBe(false);
   });
 
   it('离开保护直接读取当前发布会话，确认发布结果前不得自动保存死稿', async () => {
     const { store, save, waitForSave, canSave } = setup();
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => canSave('leave') });
+    const { leave, router } = await mountLeave({ save, waitForSave, canSave: () => canSave('leave') });
     store.setPublishState({ stage: 'conflict', busy: false });
-    expect(await leave.request()).toBe(false);
+    expect(isNavigationFailure(await router.push('/list'))).toBe(true);
     store.setPublishState({ stage: 'uncertain' });
-    const pending = leave.request();
+    const pending = router.push('/list');
     await vi.waitFor(() => expect(leave.show.value).toBe(true));
     expect(await leave.saveAndLeave()).toBe(false);
     expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
     leave.cancel();
-    expect(await pending).toBe(false);
+    expect(isNavigationFailure(await pending)).toBe(true);
   });
 
   it('上传期间不保存离开，上传结束后可从同一个确认弹窗保存', async () => {
     const { store, save, waitForSave, canSave } = setup();
-    const leave = useArticleLeave({ save, waitForSave, canSave: () => canSave('leave') });
+    const { leave, router } = await mountLeave({ save, waitForSave, canSave: () => canSave('leave') });
     store.setForm({ title: '等待图片的草稿' });
     const finishUpload = store.beginUpload();
-    const pending = leave.request();
+    const pending = router.push('/list');
     await vi.waitFor(() => expect(leave.show.value).toBe(true));
     expect(await leave.saveAndLeave()).toBe(false);
     expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
@@ -649,7 +752,7 @@ describe('文章草稿保存和发布', () => {
     finishUpload();
     api.fetchArticleDraftSave.mockResolvedValueOnce(ok({ ...initial, title: '等待图片的草稿', revision: 8 }));
     expect(await leave.saveAndLeave()).toBe(true);
-    expect(await pending).toBe(true);
+    expect(await pending).toBeUndefined();
     expect(api.fetchArticleDraftSave).toHaveBeenCalledOnce();
   });
 

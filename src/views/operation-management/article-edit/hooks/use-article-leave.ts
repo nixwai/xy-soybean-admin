@@ -1,5 +1,8 @@
-import { getCurrentScope, onScopeDispose, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router';
+import { useAppStore } from '@/store/modules/app';
 import type { ArticleSaveSource } from '@/views/operation-management/article-edit/typings';
+import { getArticleDraftId } from '../utils/article-draft';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
 interface LeaveOptions {
@@ -10,11 +13,11 @@ interface LeaveOptions {
 
 /** 在离开前提供可重试的保存及明确放弃，刷新时使用浏览器原生提醒。 */
 export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
+  const router = useRouter();
   const store = useArticleDraftStore();
   const show = ref(false);
   const leaving = ref(false);
   const trying = ref(false);
-  let active = true;
   /** 当前离开确认的结果回调。 */
   let resolveLeave: ((leave: boolean) => void) | null = null;
 
@@ -33,11 +36,11 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   }
 
   async function request() {
-    if (!active || store.isPublishBlocked || leaving.value) return false;
+    if (store.isPublishBlocked || leaving.value) return false;
     const { session } = store;
     leaving.value = true;
     await waitForSave();
-    if (!active || store.session !== session || store.isPublishBlocked) {
+    if (store.session !== session || store.isPublishBlocked) {
       leaving.value = false;
       return false;
     }
@@ -51,7 +54,7 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
         trying.value = false;
       }
     }
-    if (!active || store.session !== session) {
+    if (store.session !== session) {
       leaving.value = false;
       return false;
     }
@@ -63,7 +66,7 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   }
 
   async function saveAndLeave() {
-    if (!active || !show.value || trying.value || !canSave()) return false;
+    if (!show.value || trying.value || !canSave()) return false;
     const { session } = store;
     trying.value = true;
     try {
@@ -83,6 +86,15 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
     if (!trying.value && resolveLeave) resolve(false);
   }
 
+  /** 返回已发布列表；导航异常时保留当前页供用户重试。 */
+  async function returnToList() {
+    try {
+      await router.push({ name: 'operation-management_article', query: { tab: 'articles' } });
+    } catch {
+      window.$message?.error('未能返回文章列表，请重试。');
+    }
+  }
+
   function finishNavigation() {
     leaving.value = false;
   }
@@ -94,11 +106,24 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
     event.returnValue = '';
   }
 
-  if (getCurrentScope())
-    onScopeDispose(() => {
-      active = false;
-      resolve(false);
-    });
+  const canLeave = () => store.publishStage === 'published' || request();
+  onBeforeRouteLeave(canLeave);
+  onBeforeRouteUpdate(
+    (to, from) => getArticleDraftId(to.query.draftId) === getArticleDraftId(from.query.draftId) || request()
+  );
+  const removeAfterEach = router.afterEach(finishNavigation);
+  // 导航抛错时也要解除页面的离开状态。
+  const removeOnError = router.onError(finishNavigation);
+  const removeReloadGuard = useAppStore().registerPageReloadGuard(canLeave);
 
-  return { show, leaving, trying, request, saveAndLeave, discard, cancel, finishNavigation, beforeUnload };
+  onMounted(() => window.addEventListener('beforeunload', beforeUnload));
+  onBeforeUnmount(() => {
+    resolve(false);
+    window.removeEventListener('beforeunload', beforeUnload);
+    removeAfterEach();
+    removeOnError();
+    removeReloadGuard();
+  });
+
+  return { show, leaving, trying, saveAndLeave, discard, cancel, returnToList };
 }

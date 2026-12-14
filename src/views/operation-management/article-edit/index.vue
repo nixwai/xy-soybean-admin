@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { NAlert, NSpin } from 'naive-ui';
 import { useAuth } from '@/hooks/business/auth';
 import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from './config/article-permissions';
@@ -10,7 +10,6 @@ import { useArticleAutosave } from './hooks/use-article-autosave';
 import { useArticleDraftLoad } from './hooks/use-article-draft-load';
 import { useArticleDraftSave } from './hooks/use-article-draft-save';
 import { useArticleLeave } from './hooks/use-article-leave';
-import { useArticleLeaveGuard } from './hooks/use-article-leave-guard';
 import { useArticlePublish } from './hooks/use-article-publish';
 import { useArticlePublishConfirmation } from './hooks/use-article-publish-confirmation';
 import ArticleBasics from './components/article-basics.vue';
@@ -21,31 +20,34 @@ import ArticleLeaveDialog from './components/article-dialogs/article-leave-dialo
 import ArticlePublishConflictDialog from './components/article-dialogs/article-publish-conflict-dialog.vue';
 import ArticleEditorHeader from './components/article-editor-header.vue';
 import ArticlePreview from './components/article-preview.vue';
+import ArticleStatus from './components/article-status.vue';
 
 const store = useArticleDraftStore();
 const route = useRoute();
-const router = useRouter();
 const { hasAuth } = useAuth();
+
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
 const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
-const navigationIssue = ref<string | null>(null);
+
 const { loading, errorText, open, reload } = useArticleDraftLoad();
+
 const { canSave, save, waitForSave } = useArticleDraftSave();
-const publisher = useArticlePublish({
-  save,
-  onPublished: () => {
-    window.$message?.success('文章发布成功');
-    void returnToList();
-  }
-});
-const { stage, busy: publishing, message: publishMessage, onlineVersion } = publisher;
-const canSaveDraft = computed(() => canSave('manual'));
+
 const leave = useArticleLeave({
   save,
   waitForSave,
   canSave: () => canSave('leave')
 });
-const { show: showLeave, leaving, trying: savingToLeave } = leave;
+const { show: showLeave, leaving, trying: savingToLeave, returnToList } = leave;
+
+const publisher = useArticlePublish({
+  save,
+  onPublished: () => returnToList()
+});
+const { stage, busy: publishing, message: publishMessage, onlineVersion } = publisher;
+
+const canSaveDraft = computed(() => canSave('manual'));
+
 const fieldsDisabled = computed(() => !canEdit.value || leaving.value || store.isFormLocked);
 /** 页头显示的自动保存暂停状态，与表单是否有改动无关。 */
 const autosavePaused = computed(() => leaving.value || !canSave('auto'));
@@ -64,7 +66,6 @@ const draftId = computed(() => getArticleDraftId(route.query.draftId));
 
 /** 按路由草稿编号开启新的编辑会话。 */
 async function loadRoute(id: string | null) {
-  navigationIssue.value = null;
   publisher.reset();
   autosave.stop();
   if (await open(id)) autosave.start();
@@ -75,29 +76,15 @@ async function handleReload() {
   if (await reload()) publisher.reset();
 }
 
-/** 返回已发布列表；导航异常时保留当前页供用户重试。 */
-async function returnToList() {
-  navigationIssue.value = null;
-  try {
-    await router.push({ name: 'operation-management_article', query: { tab: 'articles' } });
-  } catch {
-    navigationIssue.value = '未能返回文章列表，请重试。';
-  }
-}
-
-useArticleLeaveGuard({
-  request: leave.request,
-  finishNavigation: leave.finishNavigation,
-  beforeUnload: leave.beforeUnload,
-  isPublished: () => stage.value === 'published'
-});
 watch(draftId, id => void loadRoute(id));
 watch(canEdit, value => {
   if (!value) autosave.stop();
   else if (store.draft) autosave.start();
   else if (draftId.value) void loadRoute(draftId.value);
 });
+
 onMounted(() => void loadRoute(draftId.value));
+
 onBeforeUnmount(() => {
   autosave.stop();
   store.reset();
@@ -108,21 +95,35 @@ onBeforeUnmount(() => {
   <NSpin :show="loading" :aria-busy="loading" class="mx-auto w-full max-w-1360px" description="正在加载文章草稿">
     <!-- 加载时同时阻止指针与键盘操作，不卸载原表单。 -->
     <div :inert.prop="loading" :class="{ 'min-h-192px': loading }">
-      <ArticleEditorHeader
-        :has-draft="Boolean(store.draft)"
-        :autosave-paused="autosavePaused"
-        :back-disabled="leaving || store.isPublishBlocked"
-        :save-disabled="!canSaveDraft || leaving || !store.isDirty"
-        :saving="store.isSaving"
-        :show-publish="stage === 'idle'"
-        :publish-disabled="!canPublish || !canSaveDraft || leaving"
-        :publishing="publishing"
-        @back="returnToList"
-        @save="save('manual')"
-        @publish="openPublishConfirmation"
-      />
+      <ArticleEditorHeader>
+        <template #title>编辑文章</template>
+        <template #status>
+          <ArticleStatus v-if="store.draft" :working="publishing" :autosave-paused="autosavePaused" />
+        </template>
+        <template #actions>
+          <NButton :disabled="leaving || store.isPublishBlocked" @click="returnToList">返回文章列表</NButton>
+          <NButton
+            v-show="store.draft"
+            v-permission.all="ARTICLE_EDIT_PERMISSIONS"
+            :loading="store.isSaving"
+            :disabled="!canSaveDraft || leaving || !store.isDirty"
+            @click="save('manual')"
+          >
+            保存草稿
+          </NButton>
+          <NButton
+            v-show="store.draft && stage === 'idle'"
+            v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
+            type="primary"
+            :disabled="!canPublish || !canSaveDraft || leaving"
+            :loading="publishing"
+            @click="openPublishConfirmation"
+          >
+            发布文章
+          </NButton>
+        </template>
+      </ArticleEditorHeader>
 
-      <NAlert v-if="navigationIssue" type="error" class="mb-12px">{{ navigationIssue }}</NAlert>
       <NAlert v-if="errorText" type="error" class="mb-12px">
         {{ errorText }}
         <NButton
@@ -135,15 +136,15 @@ onBeforeUnmount(() => {
           重试加载
         </NButton>
       </NAlert>
-      <NAlert v-if="store.draft && !canEdit" type="warning" class="mb-12px">
-        当前账号无法编辑草稿，自动保存已停止。
-      </NAlert>
+
       <template v-if="store.draft">
-        <div
-          v-if="store.saveIssue || store.draftIssue || publishMessage || stage === 'published'"
-          class="mb-12px grid gap-8px"
-        >
-          <ArticleDraftConflict :disabled="!canEdit || leaving || store.isDraftReloadBlocked" @reload="handleReload" />
+        <div class="mb-12px grid gap-8px">
+          <NAlert v-if="!canEdit" type="warning">当前账号无法编辑草稿，自动保存已停止。</NAlert>
+          <ArticleDraftConflict
+            v-if="store.saveIssue"
+            :disabled="!canEdit || leaving || store.isDraftReloadBlocked"
+            @reload="handleReload"
+          />
           <NAlert v-if="store.draftIssue && !store.hasPendingUpload" type="warning">{{ store.draftIssue }}</NAlert>
           <NAlert v-if="stage === 'uncertain'" type="warning" title="发布结果尚未确认">
             {{ publishMessage }}

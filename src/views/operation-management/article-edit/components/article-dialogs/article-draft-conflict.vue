@@ -54,6 +54,7 @@ function reload() {
       </NButton>
     </div>
   </NAlert>
+
   <NModal v-model:show="showCopy" preset="dialog" title="保留本页内容副本" :style="{ width: '640px' }">
     <NInput :value="localCopy" type="textarea" :rows="10" :input-props="{ 'aria-label': '本页内容副本' }" readonly />
     <p class="mt-8px" role="status">{{ copyMessage }}</p>
@@ -62,6 +63,7 @@ function reload() {
       <NButton type="primary" @click="copy">复制内容</NButton>
     </template>
   </NModal>
+
   <NModal v-model:show="showReload" preset="dialog" type="warning" title="确认加载服务器版？" :mask-closable="false">
     只有加载成功后才会替换当前表单。未保存的本页修改将丢弃，请先复制需要保留的内容。
     <template #action>

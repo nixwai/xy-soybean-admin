@@ -11,10 +11,12 @@ vi.mock('@/service/api', () => ({ fetchArticleDraftDetail }));
 vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth: () => true }) }));
 vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'operation-management_article-edit', query: { draftId: 'draft-1' } }),
-  useRouter: () => ({ push: vi.fn() })
+  onBeforeRouteLeave: vi.fn(),
+  onBeforeRouteUpdate: vi.fn(),
+  useRouter: () => ({ push: vi.fn(), afterEach: () => vi.fn(), onError: () => vi.fn() })
 }));
-vi.mock('@/views/operation-management/article-edit/hooks/use-article-leave-guard', () => ({
-  useArticleLeaveGuard: vi.fn()
+vi.mock('@/store/modules/app', () => ({
+  useAppStore: () => ({ registerPageReloadGuard: () => vi.fn() })
 }));
 vi.mock('@/views/operation-management/article-edit/components/article-basics.vue', () => ({
   default: { template: '<input aria-label="文章标题" />' }
