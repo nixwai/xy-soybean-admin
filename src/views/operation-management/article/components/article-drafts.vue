@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
-import { NDataTable, NSpace } from 'naive-ui';
+import { NAlert, NCard, NDataTable, NSpace } from 'naive-ui';
 import { fetchArticleDraftList } from '@/service/api';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createArticleDraftSearch } from '../config/constants';
@@ -31,17 +31,21 @@ onMounted(load);
 
 <template>
   <NSpace vertical :size="16">
-    <ArticleSearch v-model="query" :loading="loading" @search="search" @reset="reset" />
-    <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
-    <NDataTable
-      remote
-      size="small"
-      :columns="columns"
-      :data="items"
-      :loading="loading"
-      :pagination="pagination"
-      :row-key="row => row.id"
-      :scroll-x="990"
-    />
+    <NCard :bordered="false" class="card-wrapper">
+      <ArticleSearch v-model="query" :loading="loading" @search="search" @reset="reset" />
+    </NCard>
+    <NCard title="我的草稿" :bordered="false" class="card-wrapper">
+      <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
+      <NDataTable
+        remote
+        size="small"
+        :columns="columns"
+        :data="items"
+        :loading="loading"
+        :pagination="pagination"
+        :row-key="row => row.id"
+        :scroll-x="990"
+      />
+    </NCard>
   </NSpace>
 </template>

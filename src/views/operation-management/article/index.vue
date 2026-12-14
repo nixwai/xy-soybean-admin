@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
-import { NButton, NCard, NSpace } from 'naive-ui';
+import { NButton, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuth } from '@/hooks/business/auth';
 import type { ArticleViewTab } from '@/views/operation-management/article/typings';
@@ -29,26 +29,32 @@ onBeforeUnmount(categoryStore.reset);
 </script>
 
 <template>
-  <NCard title="文章管理" :bordered="false" class="card-wrapper">
-    <template v-if="hasAuth(PERMISSION_CODE.ARTICLE_EDIT)" #header-extra>
-      <NButton size="small" type="primary" :loading="pending" @click="create">新建文章</NButton>
-    </template>
-    <NSpace vertical :size="16">
+  <NSpace vertical :size="16">
+    <NSpace align="center" justify="space-between">
       <ArticleViewTabs v-model="activeTab" @change="handleTabChange" />
-      <div>
-        <div v-show="activeTab === 'articles'">
-          <ArticleList :entry-pending="pending" @edit="open" @history="articleHistoryDrawerRef?.open($event)" />
-        </div>
-        <div v-if="hasAuth(PERMISSION_CODE.ARTICLE_EDIT)" v-show="activeTab === 'drafts'">
-          <ArticleDrafts v-if="draftsVisited" :entry-pending="pending" @resume="resume" />
-        </div>
-      </div>
+      <NButton
+        v-if="hasAuth(PERMISSION_CODE.ARTICLE_EDIT)"
+        size="small"
+        type="primary"
+        :loading="pending"
+        @click="create"
+      >
+        新建文章
+      </NButton>
     </NSpace>
+    <div>
+      <div v-show="activeTab === 'articles'">
+        <ArticleList :entry-pending="pending" @edit="open" @history="articleHistoryDrawerRef?.open($event)" />
+      </div>
+      <div v-if="hasAuth(PERMISSION_CODE.ARTICLE_EDIT)" v-show="activeTab === 'drafts'">
+        <ArticleDrafts v-if="draftsVisited" :entry-pending="pending" @resume="resume" />
+      </div>
+    </div>
     <ArticleHistoryDrawer
       ref="articleHistoryDrawerRef"
       :entry-pending="pending"
       @edit-version="open"
       @context-changed="invalidate"
     />
-  </NCard>
+  </NSpace>
 </template>

@@ -91,9 +91,7 @@ useArticleLeaveGuard({
   beforeUnload: leave.beforeUnload,
   isPublished: () => stage.value === 'published'
 });
-watch(draftId, id => {
-  if (route.name === 'operation-management_article-edit') void loadRoute(id);
-});
+watch(draftId, id => void loadRoute(id));
 watch(canEdit, value => {
   if (!value) autosave.stop();
   else if (store.draft) autosave.start();

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, h, shallowRef, watch } from 'vue';
-import { NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } from 'naive-ui';
+import { computed, h, shallowRef } from 'vue';
+import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { formatDateTime } from '@/utils/datetime';
+import { fetchArticleVersionList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
-import { useArticleVersionList } from '../hooks/use-article-version-list';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
 
 const article = shallowRef<Api.Article.ArticleSummary | null>(null);
 const props = defineProps<{ entryPending: boolean }>();
@@ -15,18 +16,18 @@ const { hasAuth } = useAuth();
 /** 版本入口的编辑权限在组件创建时判定一次。 */
 const canEdit = hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
 
-const { items, loading, errorText, pagination, load } = useArticleVersionList(() => article.value?.id);
+const { items, loading, errorText, pagination, load, clear, reset } = usePaginatedList(fetchArticleVersionList, {
+  createQuery: () => (article.value ? { articleId: article.value.id } : null)
+});
 
-/** 打开目标文章的版本记录。 */
+/** 每次打开都从第一页加载，包括重复打开同一篇文章。 */
 function open(value: Api.Article.ArticleSummary) {
+  const changed = article.value?.id !== value.id;
   article.value = value;
+  clear();
+  if (changed) emit('contextChanged');
+  void reset();
 }
-
-watch(
-  () => article.value?.id,
-  () => emit('contextChanged'),
-  { flush: 'sync' }
-);
 
 defineExpose({ open });
 
@@ -85,7 +86,12 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
 });
 
 function handleDrawerVisibility(show: boolean) {
-  if (!show) article.value = null;
+  if (show || !article.value) return;
+  article.value = null;
+  clear();
+  // 丢弃上次提交的文章编号；空查询不发起请求。
+  void reset();
+  emit('contextChanged');
 }
 </script>
 
@@ -93,7 +99,6 @@ function handleDrawerVisibility(show: boolean) {
   <NDrawer :show="Boolean(article)" :width="800" @update:show="handleDrawerVisibility">
     <NDrawerContent title="历史版本" closable>
       <NSpace vertical :size="16">
-        <div v-if="article" class="break-words font-medium">{{ article.title }}</div>
         <NAlert v-if="errorText" type="error">
           {{ errorText }}
           <NButton text class="ml-8px" @click="load">重试加载</NButton>

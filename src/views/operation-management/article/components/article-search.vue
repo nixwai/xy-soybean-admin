@@ -75,8 +75,8 @@ const advanced = computed(() => ('isOnline' in query.value ? query.value : null)
               type="daterange"
               clearable
               class="w-full"
-              start-placeholder="发布开始日期"
-              end-placeholder="发布结束日期"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
             />
           </NFormItem>
         </NGi>
