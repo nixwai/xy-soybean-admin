@@ -111,19 +111,16 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   onBeforeRouteUpdate(
     (to, from) => getArticleDraftId(to.query.draftId) === getArticleDraftId(from.query.draftId) || request()
   );
-  const removeAfterEach = router.afterEach(finishNavigation);
-  // 导航抛错时也要解除页面的离开状态。
-  const removeOnError = router.onError(finishNavigation);
-  const removeReloadGuard = useAppStore().registerPageReloadGuard(canLeave);
 
   onMounted(() => window.addEventListener('beforeunload', beforeUnload));
   onBeforeUnmount(() => {
     resolve(false);
     window.removeEventListener('beforeunload', beforeUnload);
-    removeAfterEach();
-    removeOnError();
-    removeReloadGuard();
   });
+  onBeforeUnmount(router.afterEach(finishNavigation));
+  // 导航抛错时也要解除页面的离开状态。
+  onBeforeUnmount(router.onError(finishNavigation));
+  onBeforeUnmount(useAppStore().registerPageReloadGuard(canLeave));
 
   return { show, leaving, trying, saveAndLeave, discard, cancel, returnToList };
 }

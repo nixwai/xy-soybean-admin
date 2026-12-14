@@ -14,8 +14,7 @@ export function useArticleEditor() {
   const editor = shallowRef<ClassicEditor | null>(null);
   /** 仅用于初始化或重开的正文快照，输入时不回灌编辑器。 */
   const initialData = ref(store.body.html);
-  let active = true;
-  const isCurrent = () => active && store.session === session;
+  const isCurrent = () => store.session === session;
   const config = createArticleEditorConfig([
     useArticleEditorImages({
       beginUpload: () => {
@@ -64,7 +63,6 @@ export function useArticleEditor() {
   }
 
   onScopeDispose(() => {
-    active = false;
     editor.value = null;
   });
   return { config, errorText, failed, editorKey, initialData, bindEditor, reportFailure, restart };
