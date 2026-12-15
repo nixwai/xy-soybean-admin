@@ -41,12 +41,20 @@ describe('文章内容及上传', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('真实 PNG 文件和服务端返回像素尺寸、URL 才能完成上传', async () => {
-    const file = png();
-    api.fetchArticleImageUpload.mockResolvedValueOnce({ data: upload, error: null });
-    expect(await uploadArticleImage(file)).toEqual(upload);
-    expect(api.fetchArticleImageUpload).toHaveBeenCalledExactlyOnceWith(file);
-  });
+  it.each(['images/root.png', 'images/shared/body.png', 'images/article/cover.jpg'])(
+    '接受 images 目录下的上传、封面和预览地址：%s',
+    async path => {
+      const file = png();
+      const url = `https://test.local/media/${path}`;
+      const data = { ...upload, url };
+      api.fetchArticleImageUpload.mockResolvedValueOnce({ data, error: null });
+      expect(await uploadArticleImage(file)).toEqual(data);
+      expect(api.fetchArticleImageUpload).toHaveBeenCalledExactlyOnceWith(file);
+      const result = analyzeArticleHtml(`<img src="${url}">`, new Set([url]));
+      expect(result.html).toContain(`<img src="${url}">`);
+      expect(getDraftValidationIssue({ ...form, coverUrl: url }, result)).toBeNull();
+    }
+  );
 
   it('不提交 MIME 伪装文件、不支持文件和超限图片', async () => {
     await expect(
@@ -150,6 +158,9 @@ describe('文章内容及上传', () => {
   it('只认可完整上传地址，不接收相对路径、查询串、片段或凭据', async () => {
     for (const url of [
       '/images/article/a.png',
+      'https://test.local/images/',
+      'https://test.local/images-other/a.png',
+      'https://test.local/assets/a.png',
       `${upload.url}?x=1`,
       `${upload.url}#frag`,
       'https://user@test.local/images/article/a.jpg'
