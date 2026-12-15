@@ -1,19 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { createAuditColumns } from './utils/audit-columns';
 import { useAuditOptions } from './hooks/use-audit-options';
 import { useAuditQuery } from './hooks/use-audit-query';
 import AuditSearchForm from './components/audit-search-form.vue';
 
-const { loading, items, hasMore, query, load, search, reset } = useAuditQuery();
+const { loading, items, hasMore, query, load, refresh, search, reset } = useAuditQuery();
 const { optionsLoading, actionOptions, resourceOptions, resultOptions, loadOptions } = useAuditOptions();
 
 const columns = computed(() => createAuditColumns());
 
-onMounted(() => {
-  void Promise.all([load(true), loadOptions()]);
-});
+useListActivation(refresh, () => Promise.all([load(true), loadOptions()]));
 </script>
 
 <template>
@@ -35,7 +34,7 @@ onMounted(() => {
       <template #header-extra>
         <NSpace :size="8" align="center">
           <span class="text-13px text-#666">已加载 {{ items.length }} 条</span>
-          <NButton size="small" :loading="loading" @click="load(true)">刷新</NButton>
+          <NButton size="small" :loading="loading" @click="refresh">刷新</NButton>
         </NSpace>
       </template>
       <NAlert type="info" :bordered="false" class="mb-16px">

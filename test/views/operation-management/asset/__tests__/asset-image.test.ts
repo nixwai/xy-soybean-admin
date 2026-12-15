@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatAssetImageDate } from '@/views/operation-management/asset/components/asset-image-panel/components/asset-image-detail-format';
-import { filterAssetImageFiles } from '@/views/operation-management/asset/components/asset-image-panel/components/asset-image-upload-files';
 import { useAssetImageQuery } from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-query';
 import { useAssetImageUpload } from '@/views/operation-management/asset/components/asset-image-panel/hooks/use-asset-image-upload';
 import {
@@ -176,8 +175,8 @@ describe('素材图片查询与展示工具', () => {
     });
     const { upload } = useAssetImageUpload();
     const files = [
-      new File(['one'], 'one.png', { type: 'image/png' }),
-      new File(['two'], 'two.jpg', { type: 'image/jpeg' })
+      new File([Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)], 'one.png', { type: 'image/png' }),
+      new File([Uint8Array.of(255, 216, 255)], 'two.jpg', { type: 'image/jpeg' })
     ];
 
     await upload('folder-1', files);
@@ -185,14 +184,34 @@ describe('素材图片查询与展示工具', () => {
     expect(fetchAssetImageUpload).toHaveBeenCalledWith('folder-1', files);
   });
 
-  it('只保留项目后端支持的图片类型', () => {
-    const files = [
-      new File(['jpg'], 'a.jpg', { type: 'image/jpeg' }),
-      new File(['png'], 'b.png', { type: 'image/png' }),
-      new File(['txt'], 'c.txt', { type: 'text/plain' })
-    ];
+  it('限制每文件、每批总量与数量，合规文件仍可按同一批次上传', async () => {
+    const { upload } = useAssetImageUpload();
+    const makeGif = (size: number) => {
+      const file = new File(['GIF89a'], 'animation.gif', { type: 'image/gif' });
+      Object.defineProperty(file, 'size', { value: size });
+      return file;
+    };
+    const mib = 1024 * 1024;
+    const first = makeGif(30 * mib);
+    const second = makeGif(30 * mib);
+    const third = makeGif(4 * mib);
+    const fourth = makeGif(6);
+    const tooLarge = makeGif(30 * mib + 1);
+    fetchAssetImageUpload.mockResolvedValueOnce({ data: null, error: null });
 
-    expect(filterAssetImageFiles(files).map(file => file.name)).toEqual(['a.jpg', 'b.png']);
+    await upload('folder-1', [first, second, third, fourth]);
+    await upload(
+      'folder-1',
+      Array.from({ length: 51 }, () => fourth)
+    );
+    expect(fetchAssetImageUpload).not.toHaveBeenCalled();
+
+    await upload('folder-1', [first, second, third, tooLarge]);
+    expect(fetchAssetImageUpload).toHaveBeenCalledExactlyOnceWith('folder-1', [
+      expect.objectContaining({ type: 'image/gif' }),
+      expect.objectContaining({ type: 'image/gif' }),
+      expect.objectContaining({ type: 'image/gif' })
+    ]);
   });
 
   it('格式化图片大小和上传时间', () => {

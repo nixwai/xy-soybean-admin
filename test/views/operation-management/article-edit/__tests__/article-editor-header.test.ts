@@ -13,10 +13,10 @@ import {
 import ArticleEdit from '@/views/operation-management/article-edit/index.vue';
 import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
 
-const { auth, fetchArticleDraftDetail, push } = vi.hoisted(() => ({
+const { auth, fetchArticleDraftDetail, replaceTab } = vi.hoisted(() => ({
   auth: { permissions: [] as string[] },
   fetchArticleDraftDetail: vi.fn(),
-  push: vi.fn()
+  replaceTab: vi.fn()
 }));
 const route = reactive({ query: { draftId: 'draft-1' } });
 
@@ -28,8 +28,9 @@ vi.mock('vue-router', () => ({
   useRoute: () => route,
   onBeforeRouteLeave: vi.fn(),
   onBeforeRouteUpdate: vi.fn(),
-  useRouter: () => ({ push, afterEach: () => vi.fn(), onError: () => vi.fn() })
+  useRouter: () => ({ afterEach: () => vi.fn(), onError: () => vi.fn() })
 }));
+vi.mock('@/store/modules/tab', () => ({ useTabStore: () => ({ replaceTab }) }));
 vi.mock('@/store/modules/app', () => ({
   useAppStore: () => ({ registerPageReloadGuard: () => vi.fn() })
 }));
@@ -64,7 +65,7 @@ afterEach(() => {
   dispose?.();
   route.query.draftId = draft.id;
   fetchArticleDraftDetail.mockReset();
-  push.mockReset();
+  replaceTab.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -133,7 +134,7 @@ describe('文章编辑页头', () => {
   it('返回列表失败时发出消息，不在页面内显示错误', async () => {
     const error = vi.fn();
     vi.stubGlobal('$message', { error });
-    push.mockRejectedValueOnce(new Error('目标路由加载失败'));
+    replaceTab.mockRejectedValueOnce(new Error('目标路由加载失败'));
     const { root, status } = mountEditor(ARTICLE_EDIT_PERMISSIONS);
     await vi.waitFor(() => expect(status()).not.toBeNull());
     const back = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === '返回文章列表');
@@ -141,7 +142,7 @@ describe('文章编辑页头', () => {
     back?.click();
 
     await vi.waitFor(() => expect(error).toHaveBeenCalledExactlyOnceWith('未能返回文章列表，请重试。'));
-    expect(push).toHaveBeenCalledExactlyOnceWith({ name: 'operation-management_article', query: { tab: 'articles' } });
+    expect(replaceTab).toHaveBeenCalledExactlyOnceWith('operation-management_article');
     expect(root.textContent).not.toContain('未能返回文章列表，请重试。');
   });
 

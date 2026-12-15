@@ -1,28 +1,11 @@
-import { fetchArticleImageUpload } from '@/service/api';
-import { ARTICLE_IMAGE_LIMIT } from '../config/article-limits';
+import { COVER_IMAGE_UPLOAD_TYPES } from '@/constants/image-upload';
+import { prepareImageUpload } from '@/utils/image-upload';
+import { fetchArticleImageUpload, fetchArticleImageUploadCover } from '@/service/api';
 import { getArticleRequestError } from '../utils/article-error';
 import { isArticleImageUrl } from '../utils/article-image-url';
 
-const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const jpegSignature = [0xff, 0xd8, 0xff];
-
-async function getImageFile(file: File) {
-  if (!file.size) throw new Error('请选择非空的图片文件');
-  if (file.size > ARTICLE_IMAGE_LIMIT) throw new Error('单张图片不能超过 5 MiB');
-  const bytes = new Uint8Array(await file.slice(0, pngSignature.length).arrayBuffer());
-  const mime = pngSignature.every((byte, i) => bytes[i] === byte)
-    ? 'image/png'
-    : jpegSignature.every((byte, i) => bytes[i] === byte)
-      ? 'image/jpeg'
-      : null;
-  if (!mime || (file.type && file.type !== mime)) throw new Error('仅支持有效的 JPG 或 PNG 图片');
-  return file.type ? file : new File([file], file.name, { type: mime, lastModified: file.lastModified });
-}
-
-/** 上传一个实际图片文件，并验证文章上传地址及图片像素尺寸。 */
-export async function uploadArticleImage(file: File) {
-  const image = await getImageFile(file);
-  const { data, error } = await fetchArticleImageUpload(image).catch(() => {
+async function uploadImage(image: File, request: typeof fetchArticleImageUpload) {
+  const { data, error } = await request(image).catch(() => {
     throw new Error('图片上传失败，请重试');
   });
   if (error) throw new Error(getArticleRequestError(error).message ?? '图片上传失败，请重试');
@@ -37,4 +20,14 @@ export async function uploadArticleImage(file: File) {
     throw new Error('服务器返回了无效的图片信息，请重试');
   }
   return data;
+}
+
+/** 上传正文图片并验证返回的地址和尺寸。 */
+export async function uploadArticleImage(file: File) {
+  return uploadImage(await prepareImageUpload(file), fetchArticleImageUpload);
+}
+
+/** 封面使用单独的上传接口，不接受 GIF。 */
+export async function uploadArticleCoverImage(file: File) {
+  return uploadImage(await prepareImageUpload(file, COVER_IMAGE_UPLOAD_TYPES), fetchArticleImageUploadCover);
 }

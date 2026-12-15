@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, shallowRef } from 'vue';
+import { computed, h, onDeactivated, shallowRef } from 'vue';
 import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
@@ -93,6 +93,7 @@ function handleDrawerVisibility(show: boolean) {
   void reset();
   emit('contextChanged');
 }
+onDeactivated(() => handleDrawerVisibility(false));
 </script>
 
 <template>

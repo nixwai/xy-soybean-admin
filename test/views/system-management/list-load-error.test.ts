@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, nextTick } from 'vue';
+import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 import AdminList from '@/views/system-management/admin/index.vue';
 import UserList from '@/views/system-management/user/index.vue';
 
@@ -91,5 +91,55 @@ it.each([
   } finally {
     app.unmount();
     root.remove();
+  }
+});
+
+it('返回缓存的用户列表时保留输入与页码，只按已提交条件请求一次最新数据', async () => {
+  api.fetchUserList.mockResolvedValue({ data: { items: [row], total: 60, totalPages: 3 }, error: null });
+  const root = document.createElement('div');
+  const originalScrollTo = HTMLElement.prototype.scrollTo;
+  HTMLElement.prototype.scrollTo = vi.fn();
+  const showList = ref(true);
+  const otherPage = { render: () => h('div', '其他页面') };
+  const app = createApp(() => h(KeepAlive, null, () => h(showList.value ? UserList : otherPage)));
+  document.body.append(root);
+  app.mount(root);
+  const input = () => root.querySelector<HTMLInputElement>('input[placeholder="用户 ID"]')!;
+  const button = (label: string) => [...root.querySelectorAll('button')].find(el => el.textContent?.trim() === label)!;
+  const setInput = (value: string) => {
+    input().value = value;
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  try {
+    await vi.waitFor(() => expect(root.querySelector('.n-data-table')?.textContent).toContain(row.id));
+    expect(api.fetchUserList).toHaveBeenCalledTimes(1);
+    setInput('submitted-id');
+    await nextTick();
+    button('查询').click();
+    await nextTick();
+    const pageTwo = [...root.querySelectorAll<HTMLElement>('.n-pagination-item')].find(el => el.textContent === '2')!;
+    await vi.waitFor(() => expect(pageTwo.classList.contains('n-pagination-item--disabled')).toBe(false));
+    pageTwo.click();
+    await nextTick();
+    await vi.waitFor(() => expect(api.fetchUserList).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })));
+    await vi.waitFor(() => expect(button('刷新').classList.contains('n-button--loading')).toBe(false));
+    setInput('unsubmitted-id');
+    await nextTick();
+
+    showList.value = false;
+    await nextTick();
+    expect(input()).toBeNull();
+    const freshRow = { ...row, id: 'fresh-id' };
+    api.fetchUserList.mockResolvedValue({ data: { items: [freshRow], total: 60, totalPages: 3 }, error: null });
+    showList.value = true;
+    await vi.waitFor(() => expect(root.querySelector('.n-data-table')?.textContent).toContain(freshRow.id));
+    expect(input().value).toBe('unsubmitted-id');
+    expect(api.fetchUserList).toHaveBeenCalledTimes(4);
+    expect(api.fetchUserList).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'submitted-id', page: 2 }));
+  } finally {
+    app.unmount();
+    root.remove();
+    HTMLElement.prototype.scrollTo = originalScrollTo;
   }
 });

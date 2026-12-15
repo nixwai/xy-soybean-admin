@@ -100,20 +100,14 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
     if (removeTabIndex === -1) return;
 
     const removedTabRouteKey = tabs.value[removeTabIndex].routeKey;
-    const isRemoveActiveTab = activeTabId.value === tabId;
+    const isRemoveActiveTab = getTabIdByRoute(router.currentRoute.value) === tabId;
 
     // if remove the last tab, then switch to the second last tab
     const nextTab = tabs.value[removeTabIndex + 1] || tabs.value[removeTabIndex - 1] || homeTab.value;
 
-    // remove tab
-    tabs.value.splice(removeTabIndex, 1);
+    if (isRemoveActiveTab && (!nextTab || (await switchRouteByTab(nextTab)))) return;
 
-    // if current tab is removed, then switch to next tab
-    if (isRemoveActiveTab && nextTab) {
-      await switchRouteByTab(nextTab);
-    }
-
-    // reset route cache
+    tabs.value = tabs.value.filter(tab => tab.id !== tabId);
     routeStore.resetRouteCache(removedTabRouteKey);
   }
 
@@ -184,23 +178,20 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
     }
   }
 
-  const { routerPushByKey } = useRouterPush();
   /**
-   * Replace tab
+   * Replace the current tab after navigation succeeds
    *
    * @param key Route key
    * @param options Router push options
    */
   async function replaceTab(key: RouteKey, options?: App.Global.RouterPushOptions) {
-    const oldTabId = activeTabId.value;
+    const oldTabId = getTabIdByRoute(router.currentRoute.value);
+    const failure = await router.replace({ ...options, name: key });
+    const current = router.currentRoute.value;
 
-    // push new route
-    await routerPushByKey(key, options);
+    if (failure || current.name !== key || getTabIdByRoute(current) === oldTabId || isTabRetain(oldTabId)) return;
 
-    // remove old tab (exclude fixed tab)
-    if (!isTabRetain(oldTabId)) {
-      await removeTab(oldTabId);
-    }
+    await removeTab(oldTabId);
   }
 
   /**
@@ -211,8 +202,9 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
   async function switchRouteByTab(tab: App.Global.Tab) {
     const fail = await routerPush(tab.fullPath);
     if (!fail) {
-      setActiveTabId(tab.id);
+      setActiveTabId(getTabIdByRoute(router.currentRoute.value));
     }
+    return fail;
   }
 
   /**

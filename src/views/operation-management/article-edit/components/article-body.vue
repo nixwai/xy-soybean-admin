@@ -3,6 +3,7 @@ import { NText } from 'naive-ui';
 import { Ckeditor } from '@ckeditor/ckeditor5-vue';
 import { ClassicEditor } from 'ckeditor5';
 import 'ckeditor5/ckeditor5.css';
+import { IMAGE_UPLOAD_MAX_MIB, IMAGE_UPLOAD_TYPES } from '@/constants/image-upload';
 import { useArticleDraftStore } from '../store/article-draft-store';
 import { useArticleEditor } from '../hooks/use-article-editor';
 
@@ -12,8 +13,7 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
 </script>
 
 <template>
-  <NCard title="文章内容" size="medium" :segmented="{ content: true }" class="article-body-card">
-    <template #header-extra><NText depth="3" class="text-12px">正文 HTML 最大 1 MiB</NText></template>
+  <div class="article-body-card">
     <Ckeditor
       :key="editorKey"
       :editor="ClassicEditor"
@@ -26,13 +26,15 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
     />
     <div class="mt-10px flex flex-wrap items-center justify-between gap-6px">
       <NText depth="3" class="text-12px">{{ store.body.visibleCharacters }} 字</NText>
-      <NText depth="3" class="text-12px">使用工具栏或拖入文件上传正文图片</NText>
+      <NText depth="3" class="text-12px">
+        可选择、粘贴或拖入 {{ IMAGE_UPLOAD_TYPES.label }} 图片，单张不超过 {{ IMAGE_UPLOAD_MAX_MIB }} MiB
+      </NText>
     </div>
     <div v-if="errorText" class="mt-10px flex items-center gap-12px" role="status">
       <NText type="error">{{ errorText }}</NText>
       <NButton v-if="failed" text :disabled="props.disabled" @click="restart">重试编辑器</NButton>
     </div>
-  </NCard>
+  </div>
 </template>
 
 <style scoped>
@@ -80,7 +82,7 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
 
 .article-body-card :deep(.ck-content figure.image) {
   width: 100%;
-  max-width: 276px;
+  max-width: 380px;
   margin-inline: 0 auto;
 }
 

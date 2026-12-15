@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onUnmounted, watch } from 'vue';
+import { computed, onDeactivated, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { NAlert, NDropdown, NEmpty, NImage, NPagination, NSpin, NTag } from 'naive-ui';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { useAssetContextStore } from '@/views/operation-management/asset/store';
 import type { AssetImageAction, AssetImageQueryContext } from '@/views/operation-management/asset/typings';
 import { formatAssetImageSize, formatAssetImageType } from '../utils/asset-image';
@@ -39,12 +40,12 @@ const searchScopeLabel = computed(() => {
 });
 
 /** 查询当前上下文对应页的图片。 */
-function reload(targetPage = page.value) {
+function reload(targetPage = page.value, preserveSelection = false) {
   closeMenu();
   const context: AssetImageQueryContext = canRead.value
     ? { node: selectedNode.value, scopeAll: scopeAll.value, keyword: keyword.value }
     : { node: null, scopeAll: false, keyword: '' };
-  return imageStore.load(context, targetPage);
+  return imageStore.load(context, targetPage, preserveSelection);
 }
 
 function handleSelect(item: ApiManagement.AssetImage) {
@@ -71,14 +72,15 @@ function handleMenuSelect(key: string | number) {
   if (choice) emit('action', choice.action, choice.item);
 }
 
-watch(
-  [() => selectedNode.value?.key, scopeAll, keyword, canRead, refreshKey],
-  () => {
-    void reload(1);
-  },
-  { immediate: true }
-);
+watch([() => selectedNode.value?.key, scopeAll, keyword, canRead, refreshKey], () => {
+  void reload(1);
+});
 
+useListActivation(
+  () => reload(page.value, true),
+  () => reload()
+);
+onDeactivated(closeMenu);
 onUnmounted(imageStore.clearQuery);
 </script>
 

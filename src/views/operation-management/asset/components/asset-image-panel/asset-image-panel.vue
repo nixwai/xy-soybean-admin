@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onDeactivated, useTemplateRef, watch } from 'vue';
 import { NCard, NEmpty } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuthStore } from '@/store/modules/auth';
@@ -77,11 +77,14 @@ async function handleImageAction(action: AssetImageAction, item: ApiManagement.A
 
 watch([() => selectedNode.value?.key, scopeAll], () => imageStore.clearSelection());
 
-watch([() => selectedNode.value?.key, scopeAll, () => imageStore.keyword, canRead], () => {
+function closeImageActions() {
   assetImageRenameModalRef.value?.close();
   assetImageMoveModalRef.value?.close();
   closeDelete();
-});
+}
+
+watch([() => selectedNode.value?.key, scopeAll, () => imageStore.keyword, canRead], closeImageActions);
+onDeactivated(closeImageActions);
 </script>
 
 <template>

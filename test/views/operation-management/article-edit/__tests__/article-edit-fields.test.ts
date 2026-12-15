@@ -5,7 +5,7 @@ import { useArticleCoverUpload } from '@/views/operation-management/article-edit
 import { createArticleImageAdapter } from '@/views/operation-management/article-edit/hooks/use-article-image-adapter';
 import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
 
-const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn(), fetchArticleImageUploadCover: vi.fn() }));
 vi.mock('@/service/api', () => api);
 
 const url = 'https://test.local/images/article/test.jpg';
@@ -61,11 +61,11 @@ describe('编辑器图片上传', () => {
     const store = useArticleDraftStore();
     const setForm = vi.spyOn(store, 'setForm');
     const response = Promise.withResolvers<{ data: { url: string; width: number; height: number }; error: null }>();
-    api.fetchArticleImageUpload.mockReturnValueOnce(response.promise);
+    api.fetchArticleImageUploadCover.mockReturnValueOnce(response.promise);
     const scope = effectScope();
     const upload = scope.run(() => useArticleCoverUpload(() => false))!;
     const uploading = upload.uploadFiles([file]);
-    await vi.waitFor(() => expect(api.fetchArticleImageUpload).toHaveBeenCalled());
+    await vi.waitFor(() => expect(api.fetchArticleImageUploadCover).toHaveBeenCalled());
     scope.stop();
     expect(store.hasPendingUpload).toBe(false);
     response.resolve({ data: { url, width: 800, height: 450 }, error: null });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, nextTick, ref } from 'vue';
+import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 import { createPinia } from 'pinia';
 import AssetImageList from '@/views/operation-management/asset/components/asset-image-panel/components/asset-image-list.vue';
 import { useAssetImageStore } from '@/views/operation-management/asset/components/asset-image-panel/store/asset-image-store';
@@ -26,10 +26,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function mountList() {
+function mountList(showList = ref(true)) {
   const root = document.createElement('div');
   const pinia = createPinia();
-  const app = createApp(AssetImageList).use(pinia);
+  const otherPage = { render: () => h('div', '其他页面') };
+  const app = createApp(() => h(KeepAlive, null, () => h(showList.value ? AssetImageList : otherPage))).use(pinia);
   useAssetContextStore(pinia).setSelectedNode({ key: 'folder', label: '目录', nodeType: 'folder', ownerId: 'owner' });
   app.mount(root);
   dispose = () => app.unmount();
@@ -97,4 +98,27 @@ it('旧异常不会结束最新请求的加载，最新异常清空素材和选�
   expect(store.total).toBe(0);
   expect(store.selectedId).toBeNull();
   expect(root.querySelector('[aria-label="查看 new.png"]')).toBeNull();
+});
+
+it('恢复素材列表时只刷新当前页一次，保留选中的图片', async () => {
+  const another = { ...image, id: 'another', originalName: 'another.png' };
+  fetchAssetImageList.mockResolvedValue({ data: { items: [image, another], total: 12 } });
+  const showList = ref(true);
+  const { root, store } = mountList(showList);
+  await vi.waitFor(() => expect(store.loading).toBe(false));
+  [...root.querySelectorAll<HTMLElement>('.n-pagination-item')].find(el => el.textContent === '2')!.click();
+  await vi.waitFor(() => expect(store.page).toBe(2));
+  await vi.waitFor(() => expect(store.loading).toBe(false));
+  root.querySelector<HTMLButtonElement>('[aria-label="查看 another.png"]')?.click();
+  expect(store.selectedImage?.id).toBe(another.id);
+
+  showList.value = false;
+  await nextTick();
+  showList.value = true;
+  await nextTick();
+  await vi.waitFor(() => expect(store.loading).toBe(false));
+
+  expect(fetchAssetImageList).toHaveBeenCalledTimes(3);
+  expect(fetchAssetImageList).toHaveBeenLastCalledWith({ folderId: 'folder', page: 2, pageSize: 6 });
+  expect(store.selectedImage?.id).toBe(another.id);
 });

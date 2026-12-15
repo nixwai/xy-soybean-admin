@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed } from 'vue';
 import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchUserList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createDefaultUserQuery } from './config/constants';
 import { createUserColumns } from './utils/user-columns';
@@ -26,7 +27,7 @@ const columns = computed(() =>
   })
 );
 
-onMounted(load);
+useListActivation(load);
 </script>
 
 <template>

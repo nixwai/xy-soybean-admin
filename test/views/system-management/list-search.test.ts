@@ -455,4 +455,29 @@ describe('后台列表搜索', () => {
       cursor: undefined
     });
   });
+
+  it('审计日志刷新只请求一次，沿用已提交筛选并保留加载深度', async () => {
+    const query = useAuditQuery();
+    const rows = (start: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: String(start - index) }));
+    mocks.fetchAuditList
+      .mockResolvedValueOnce({ data: { items: rows(60, 20), nextCursor: '41', hasMore: true }, error: null })
+      .mockResolvedValueOnce({ data: { items: rows(40, 20), nextCursor: '21', hasMore: true }, error: null })
+      .mockResolvedValueOnce({ data: { items: rows(61, 40), nextCursor: '22', hasMore: true }, error: null });
+    query.query.actorAdminId = 'submitted';
+    await query.search();
+    await query.load();
+    query.query.actorAdminId = 'unsubmitted';
+
+    await query.refresh();
+
+    expect(mocks.fetchAuditList).toHaveBeenCalledTimes(3);
+    expect(mocks.fetchAuditList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actorAdminId: 'submitted', limit: 40, cursor: undefined })
+    );
+    expect(query.items.value).toHaveLength(40);
+    expect(query.items.value[0]?.id).toBe('61');
+    expect(query.nextCursor.value).toBe('22');
+    expect(query.query.actorAdminId).toBe('unsubmitted');
+  });
 });

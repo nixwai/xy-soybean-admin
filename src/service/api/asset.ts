@@ -1,3 +1,4 @@
+import { IMAGE_UPLOAD_TIMEOUT_MS } from '@/constants/image-upload';
 import { request } from '../request';
 
 /** 查询当前账号的素材文件夹树。 */
@@ -93,6 +94,7 @@ export function fetchAssetImageUpload(folderId: string, files: File[]) {
     url: '/asset/image/upload',
     method: 'post',
     data,
+    timeout: IMAGE_UPLOAD_TIMEOUT_MS,
     headers: { 'Content-Type': 'multipart/form-data' }
   });
 }

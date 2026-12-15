@@ -1,6 +1,7 @@
 import { ClipboardPipeline, FileRepository, ViewUpcastWriter } from 'ckeditor5';
 import type { Editor } from 'ckeditor5';
 import type { ArticleEditorImageActions } from '@/views/operation-management/article-edit/typings';
+import { installArticleEditorImageInput } from './use-article-editor-image-input';
 import { createArticleImageAdapter } from './use-article-image-adapter';
 
 function installClipboardImageFilter(
@@ -58,6 +59,7 @@ export function useArticleEditorImages({
       adapters.clear();
     });
 
+    installArticleEditorImageInput(editor, reportError);
     installClipboardImageFilter(editor, { isStoredImage, reportError });
   };
 }

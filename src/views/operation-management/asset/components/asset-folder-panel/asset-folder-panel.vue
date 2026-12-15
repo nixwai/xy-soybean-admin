@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from 'vue';
+import { onDeactivated, useTemplateRef } from 'vue';
 import { NButton, NCard, NDropdown, NEmpty, NSpace, NSpin, NSwitch, NTree } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { useAssetFolderContextMenu } from './hooks/use-asset-folder-context-menu';
 import { useAssetFolderDelete } from './hooks/use-asset-folder-delete';
 import { useAssetFolderTree } from './hooks/use-asset-folder-tree';
@@ -45,7 +46,8 @@ function handleCreateTopLevel() {
   else folderFormModalRef.value?.openCreate(personalOwnerNode.value);
 }
 
-onMounted(() => void loadTree());
+useListActivation(loadTree);
+onDeactivated(closeContextMenu);
 </script>
 
 <template>

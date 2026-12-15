@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createApp, nextTick } from 'vue';
+import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 import { createPinia } from 'pinia';
 import ArticlePage from '@/views/operation-management/article/index.vue';
 
@@ -30,16 +30,20 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function mountPage() {
+function mountPage(showPage = ref(true)) {
+  const originalScrollTo = HTMLElement.prototype.scrollTo;
+  HTMLElement.prototype.scrollTo = vi.fn();
   const root = document.createElement('div');
   document.body.append(root);
-  const app = createApp(ArticlePage).use(createPinia());
+  const otherPage = { render: () => h('div', '其他页面') };
+  const app = createApp(() => h(KeepAlive, null, () => h(showPage.value ? ArticlePage : otherPage))).use(createPinia());
   app.directive('permission', {});
   app.component('icon-mdi-refresh', { render: () => null });
   app.mount(root);
   dispose = () => {
     app.unmount();
     root.remove();
+    HTMLElement.prototype.scrollTo = originalScrollTo;
   };
   return root;
 }
@@ -48,7 +52,7 @@ it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回�
   const root = mountPage();
   const button = (label: string) =>
     [...root.querySelectorAll('button')].find(node => node.textContent?.trim() === label);
-  const visible = (element: Element) => !element.closest('[style*="display: none"]');
+  const visible = (element: Element) => root.contains(element);
   const expectCards = (form: HTMLFormElement, table: HTMLTableElement) => {
     const filterCard = form.closest('.n-card.card-wrapper');
     const tableCard = table.closest('.n-card.card-wrapper');
@@ -78,6 +82,24 @@ it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回�
   expect(visible(draftForm)).toBe(false);
   const articleInput = [...root.querySelectorAll<HTMLInputElement>('input[aria-label="文章标题"]')].find(visible);
   expect(articleInput?.value).toBe('保留文章筛选');
+  expect(api.fetchArticleList).toHaveBeenCalledTimes(2);
+});
+
+it('返回文章管理时保留草稿页签，只刷新当前子列表一次', async () => {
+  const showPage = ref(true);
+  const root = mountPage(showPage);
+  const draftTab = [...root.querySelectorAll('button')].find(node => node.textContent?.trim() === '我的草稿')!;
+  draftTab.click();
+  await nextTick();
+  expect(api.fetchArticleDraftList).toHaveBeenCalledOnce();
+
+  showPage.value = false;
+  await nextTick();
+  showPage.value = true;
+  await nextTick();
+
+  expect(root.querySelector('.n-card-header__main')?.textContent).toBe('我的草稿');
+  expect(api.fetchArticleDraftList).toHaveBeenCalledTimes(2);
   expect(api.fetchArticleList).toHaveBeenCalledOnce();
 });
 

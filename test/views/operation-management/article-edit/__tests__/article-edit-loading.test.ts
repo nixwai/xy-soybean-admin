@@ -15,6 +15,7 @@ vi.mock('vue-router', () => ({
   onBeforeRouteUpdate: vi.fn(),
   useRouter: () => ({ push: vi.fn(), afterEach: () => vi.fn(), onError: () => vi.fn() })
 }));
+vi.mock('@/store/modules/tab', () => ({ useTabStore: () => ({ replaceTab: vi.fn() }) }));
 vi.mock('@/store/modules/app', () => ({
   useAppStore: () => ({ registerPageReloadGuard: () => vi.fn() })
 }));

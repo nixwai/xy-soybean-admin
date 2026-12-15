@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { NAlert, NButton, NCard, NSpace } from 'naive-ui';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { usePermissionCatalog } from '../hooks/use-permission-catalog';
 import { createDefaultPermissionQuery } from './config/constants';
 import { filterPermissionGroups } from './utils/permission-filter';
@@ -30,7 +31,7 @@ function reset() {
   appliedQuery.value = defaults;
 }
 
-onMounted(loadPermissionCatalog);
+useListActivation(loadPermissionCatalog);
 </script>
 
 <template>

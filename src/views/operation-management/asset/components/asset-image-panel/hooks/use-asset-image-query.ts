@@ -20,7 +20,7 @@ export function useAssetImageQuery() {
   let requestToken = 0;
 
   /** 仅最新请求可更新查询状态；无数据响应保留旧列表，异常则清空。 */
-  async function runFetch(fetcher: AssetImageRequest, targetPage: number): Promise<void> {
+  async function runFetch(fetcher: AssetImageRequest, targetPage: number, preserveSelection: boolean): Promise<void> {
     const token = ++requestToken;
     loading.value = true;
     errorText.value = null;
@@ -34,7 +34,9 @@ export function useAssetImageQuery() {
       }
       items.value = data.items;
       total.value = data.total;
-      selectedId.value = data.items[0]?.id ?? null;
+      if (!preserveSelection || !data.items.some(item => item.id === selectedId.value)) {
+        selectedId.value = data.items[0]?.id ?? null;
+      }
     } catch {
       if (token !== requestToken) return;
       items.value = [];
@@ -57,8 +59,12 @@ export function useAssetImageQuery() {
     selectedId.value = null;
   }
 
-  /** 按查询上下文读取图片：关键词非空走范围搜索，否则只读取当前文件夹直属图片。 */
-  async function load(context: AssetImageQueryContext, targetPage = page.value): Promise<void> {
+  /** 按查询上下文读取图片，可在刷新当前页时保留仍存在的选中项。 */
+  async function load(
+    context: AssetImageQueryContext,
+    targetPage = page.value,
+    preserveSelection = false
+  ): Promise<void> {
     const keyword = context.keyword.trim();
     const folderId = context.node?.nodeType === 'folder' ? context.node.key : undefined;
     const ownerId = context.node?.nodeType === 'owner' ? context.node.ownerId : undefined;
@@ -74,7 +80,8 @@ export function useAssetImageQuery() {
             page: targetPage,
             pageSize: pageSize.value
           }),
-        targetPage
+        targetPage,
+        preserveSelection
       );
     }
 
@@ -84,7 +91,11 @@ export function useAssetImageQuery() {
       return;
     }
 
-    return runFetch(() => fetchAssetImageList({ folderId, page: targetPage, pageSize: pageSize.value }), targetPage);
+    return runFetch(
+      () => fetchAssetImageList({ folderId, page: targetPage, pageSize: pageSize.value }),
+      targetPage,
+      preserveSelection
+    );
   }
 
   /** 标记当前选中的图片。 */

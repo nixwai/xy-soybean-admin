@@ -31,7 +31,7 @@ const store = useArticleDraftStore();
 
 .phone {
   position: relative;
-  width: min(100%, 328px);
+  width: min(100%, 380px);
   height: clamp(300px, 72vh, 600px);
   margin: auto;
   padding: 8px;

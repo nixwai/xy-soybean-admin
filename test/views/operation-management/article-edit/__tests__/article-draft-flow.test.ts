@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
 const { hasAuth } = vi.hoisted(() => ({ hasAuth: vi.fn() }));
 vi.mock('@/service/api', () => api);
 vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
+vi.mock('@/store/modules/tab', () => ({ useTabStore: () => ({ replaceTab: vi.fn() }) }));
 vi.mock('@/store/modules/app', () => ({ useAppStore: () => ({ registerPageReloadGuard }) }));
 
 let registerPageReloadGuard: ReturnType<typeof createPageReloadGuards>['register'];

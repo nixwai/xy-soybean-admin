@@ -16,6 +16,7 @@ import {
 } from 'ckeditor5';
 import type { EditorConfig } from 'ckeditor5';
 import zhCn from 'ckeditor5/translations/zh-cn.js';
+import { IMAGE_UPLOAD_TYPES } from '@/constants/image-upload';
 
 const articleEditorPlugins: NonNullable<EditorConfig['plugins']> = [
   Essentials,
@@ -48,7 +49,7 @@ const articleEditorToolbar = [
   '|',
   'link',
   'insertTable',
-  'uploadImage',
+  'uploadArticleImage',
   '|',
   'undo',
   'redo'
@@ -80,6 +81,6 @@ export function createArticleEditorConfig(extraPlugins: EditorConfig['extraPlugi
       addTargetToExternalLinks: true
     },
     table: { contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells'] },
-    image: { upload: { types: ['jpeg', 'png'] } }
+    image: { upload: { types: [...IMAGE_UPLOAD_TYPES.editorTypes] } }
   };
 }

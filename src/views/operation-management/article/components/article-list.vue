@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onActivated, onDeactivated, ref } from 'vue';
 import { NAlert, NCard, NDataTable, NImagePreview, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleList } from '@/service/api';
@@ -46,7 +46,10 @@ function handlePreviewCover(coverUrl: string) {
   coverPreviewVisible.value = true;
 }
 
-onMounted(load);
+onActivated(load);
+onDeactivated(() => {
+  coverPreviewVisible.value = false;
+});
 </script>
 
 <template>

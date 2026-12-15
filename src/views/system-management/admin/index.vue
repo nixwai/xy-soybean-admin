@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { fetchAdminList } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createDefaultAdminQuery } from './config/constants';
 import { createAdminColumns } from './utils/admin-columns';
@@ -46,7 +47,7 @@ async function refresh() {
   await Promise.all([load(), loadRoles()]);
 }
 
-onMounted(refresh);
+useListActivation(refresh);
 </script>
 
 <template>

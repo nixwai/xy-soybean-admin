@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import { NButton, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { useAuth } from '@/hooks/business/auth';
+import { useListActivation } from '@/hooks/common/list-activation';
 import type { ArticleViewTab } from '@/views/operation-management/article/typings';
 import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
 import { useArticleDraftEntry } from './hooks/use-article-draft-entry';
@@ -14,24 +15,17 @@ import ArticleViewTabs from './components/article-view-tabs.vue';
 const { hasAuth } = useAuth();
 const categoryStore = useArticleCategoryStore();
 const activeTab = ref<ArticleViewTab>('articles');
-// 草稿面板首次被访问后才挂载，避免进入页面就发起草稿列表请求
-const draftsVisited = ref(false);
 const articleHistoryDrawerRef = useTemplateRef('articleHistoryDrawerRef');
 const { create, open, resume, pending, invalidate } = useArticleDraftEntry();
 
-/** 切到草稿页签时标记已访问，触发草稿面板挂载。 */
-function handleTabChange(tab: ArticleViewTab) {
-  if (tab === 'drafts') draftsVisited.value = true;
-}
-
-onMounted(categoryStore.loadOptions);
+useListActivation(categoryStore.loadOptions);
 onBeforeUnmount(categoryStore.reset);
 </script>
 
 <template>
   <NSpace vertical :size="16">
     <NSpace align="center" justify="space-between">
-      <ArticleViewTabs v-model="activeTab" @change="handleTabChange" />
+      <ArticleViewTabs v-model="activeTab" />
       <NButton
         v-if="hasAuth(PERMISSION_CODE.ARTICLE_EDIT)"
         size="small"
@@ -42,14 +36,14 @@ onBeforeUnmount(categoryStore.reset);
         新建文章
       </NButton>
     </NSpace>
-    <div>
-      <div v-show="activeTab === 'articles'">
-        <ArticleList :entry-pending="pending" @edit="open" @history="articleHistoryDrawerRef?.open($event)" />
-      </div>
-      <div v-if="hasAuth(PERMISSION_CODE.ARTICLE_EDIT)" v-show="activeTab === 'drafts'">
-        <ArticleDrafts v-if="draftsVisited" :entry-pending="pending" @resume="resume" />
-      </div>
-    </div>
+    <KeepAlive>
+      <ArticleDrafts
+        v-if="activeTab === 'drafts' && hasAuth(PERMISSION_CODE.ARTICLE_EDIT)"
+        :entry-pending="pending"
+        @resume="resume"
+      />
+      <ArticleList v-else :entry-pending="pending" @edit="open" @history="articleHistoryDrawerRef?.open($event)" />
+    </KeepAlive>
     <ArticleHistoryDrawer
       ref="articleHistoryDrawerRef"
       :entry-pending="pending"

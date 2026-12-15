@@ -92,7 +92,8 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'operation-management_article',
           i18nKey: 'route.operation-management_article',
           permission: 'article.read',
-          icon: 'carbon:document'
+          icon: 'carbon:document',
+          keepAlive: true
         }
       },
       {
@@ -103,7 +104,8 @@ export const generatedRoutes: GeneratedRoute[] = [
           title: 'operation-management_article-category',
           i18nKey: 'route.operation-management_article-category',
           permission: 'article.category.read',
-          icon: 'carbon:category'
+          icon: 'carbon:category',
+          keepAlive: true
         }
       },
       {
@@ -125,7 +127,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'operation-management_asset',
           i18nKey: 'route.operation-management_asset',
-          icon: 'carbon:folders'
+          icon: 'carbon:folders',
+          keepAlive: true
         }
       }
     ]
@@ -147,7 +150,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_admin',
           i18nKey: 'route.system-management_admin',
-          icon: 'carbon:id-management'
+          icon: 'carbon:id-management',
+          keepAlive: true
         }
       },
       {
@@ -157,7 +161,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_audit',
           i18nKey: 'route.system-management_audit',
-          icon: 'carbon:book'
+          icon: 'carbon:book',
+          keepAlive: true
         }
       },
       {
@@ -167,7 +172,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_menu',
           i18nKey: 'route.system-management_menu',
-          icon: 'carbon:menu'
+          icon: 'carbon:menu',
+          keepAlive: true
         }
       },
       {
@@ -177,7 +183,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_permission',
           i18nKey: 'route.system-management_permission',
-          icon: 'carbon:ibm-cloud-essential-security-and-observability-services'
+          icon: 'carbon:ibm-cloud-essential-security-and-observability-services',
+          keepAlive: true
         }
       },
       {
@@ -187,7 +194,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_role',
           i18nKey: 'route.system-management_role',
-          icon: 'carbon:ibm-cloud-app-id'
+          icon: 'carbon:ibm-cloud-app-id',
+          keepAlive: true
         }
       },
       {
@@ -197,7 +205,8 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'system-management_user',
           i18nKey: 'route.system-management_user',
-          icon: 'carbon:user'
+          icon: 'carbon:user',
+          keepAlive: true
         }
       }
     ]

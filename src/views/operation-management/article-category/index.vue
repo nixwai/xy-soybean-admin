@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleCategoryList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { createArticleCategorySearch } from './config/constants';
 import { createCategoryColumns } from './utils/category-columns';
@@ -33,7 +34,7 @@ const columns = computed(() =>
   })
 );
 
-onMounted(load);
+useListActivation(load);
 </script>
 
 <template>

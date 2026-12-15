@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { createMenuColumns } from './utils/menu-columns';
 import { buildMenuTree } from './utils/menu-tree';
 import { useMenuQuery } from './hooks/use-menu-query';
@@ -41,7 +42,7 @@ async function refresh() {
   expandedRowKeys.value = menuTree.value.map(item => item.menuKey);
 }
 
-onMounted(refresh);
+useListActivation(load, refresh);
 </script>
 
 <template>

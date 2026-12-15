@@ -1,3 +1,4 @@
+import { IMAGE_UPLOAD_TIMEOUT_MS } from '@/constants/image-upload';
 import { request } from '../request';
 
 /** 分页查询文章分类。 */
@@ -89,14 +90,24 @@ export function fetchArticlePublish(data: Api.Article.PublishRequest) {
   return request<Api.Article.PublishResponse>({ url: '/article/publish', method: 'post', data });
 }
 
-/** 上传文章封面或正文使用的一张图片。 */
-export function fetchArticleImageUpload(file: File) {
+function uploadArticleImage(url: string, file: File) {
   const data = new FormData();
   data.append('file', file);
   return request<Api.Article.ImageUploadResponse>({
-    url: '/article/image/upload',
+    url,
     method: 'post',
     data,
+    timeout: IMAGE_UPLOAD_TIMEOUT_MS,
     headers: { 'Content-Type': 'multipart/form-data' }
   });
+}
+
+/** 上传文章正文图片。 */
+export function fetchArticleImageUpload(file: File) {
+  return uploadArticleImage('/article/image/upload', file);
+}
+
+/** 上传非 GIF 的文章封面。 */
+export function fetchArticleImageUploadCover(file: File) {
+  return uploadArticleImage('/article/image/upload-cover', file);
 }

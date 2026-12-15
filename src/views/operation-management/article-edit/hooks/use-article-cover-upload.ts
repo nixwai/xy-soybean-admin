@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import { useArticleDraftStore } from '../store/article-draft-store';
-import { uploadArticleImage } from './use-article-image-upload';
+import { uploadArticleCoverImage } from './use-article-image-upload';
 
 /** 上传单张封面，切换会话或卸载后不应用迟到结果。 */
 export function useArticleCoverUpload(isDisabled: () => boolean) {
@@ -25,7 +25,7 @@ export function useArticleCoverUpload(isDisabled: () => boolean) {
     finishUpload = finish;
     uploading.value = true;
     try {
-      const image = await uploadArticleImage(files[0]!);
+      const image = await uploadArticleCoverImage(files[0]!);
       if (isCurrent()) {
         store.rememberImage(image.url, session);
         store.setForm({ coverUrl: image.url });

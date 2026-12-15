@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { fetchRoleList } from '@/service/api';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
 import { usePermissionCatalog } from '../hooks/use-permission-catalog';
 import { createDefaultRoleQuery } from './config/constants';
@@ -49,7 +50,7 @@ async function refresh() {
   await Promise.all([load(), loadPermissionCatalog()]);
 }
 
-onMounted(refresh);
+useListActivation(refresh);
 </script>
 
 <template>

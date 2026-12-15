@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue';
-import { NButton, NUpload } from 'naive-ui';
-import type { UploadFileInfo } from 'naive-ui';
+import { NButton } from 'naive-ui';
+import { IMAGE_UPLOAD_MAX_MIB, IMAGE_UPLOAD_TYPES } from '@/constants/image-upload';
+import { ASSET_IMAGE_BATCH_MAX_FILES, ASSET_IMAGE_BATCH_MAX_MIB } from '../utils/asset-image-upload-files';
 import { useAssetImageUpload } from '../hooks/use-asset-image-upload';
-import { filterAssetImageFiles } from './asset-image-upload-files';
 
 defineOptions({ name: 'AssetImageUpload' });
 
@@ -17,21 +17,14 @@ const emit = defineEmits<{
 }>();
 
 const { upload, uploading } = useAssetImageUpload();
-const nUploadRef = useTemplateRef('nUploadRef');
+const pickerRef = useTemplateRef<HTMLInputElement>('pickerRef');
 const dragging = ref(false);
 
 /** 校验并上传当前文件夹下的图片。 */
 async function handleFiles(files: readonly File[]) {
   if (!props.canUpload || uploading.value) return;
 
-  const imageFiles = filterAssetImageFiles(files);
-  if (imageFiles.length !== files.length) {
-    window.$message?.warning('仅支持 JPG、PNG、WebP、GIF 图片');
-  }
-  if (!imageFiles.length) return;
-
-  const result = await upload(props.folderId, imageFiles);
-  nUploadRef.value?.clear();
+  const result = await upload(props.folderId, files);
   if (!result) return;
 
   if (result.failed.length) {
@@ -42,10 +35,11 @@ async function handleFiles(files: readonly File[]) {
   emit('uploaded', result);
 }
 
-/** 接收文件选择器选中的文件。 */
-function handleUploadChange(data: { fileList: UploadFileInfo[] }) {
-  const files = data.fileList.flatMap(item => (item.file ? [item.file] : []));
-  void handleFiles(files);
+/** 将一次选择作为同一批次提交，并允许重新选择相同文件。 */
+function handlePicker(event: Event) {
+  const picker = event.currentTarget as HTMLInputElement;
+  void handleFiles(Array.from(picker.files ?? []));
+  picker.value = '';
 }
 
 /** 接收拖拽到上传区域的文件。 */
@@ -79,19 +73,25 @@ function handleDragLeave() {
     </div>
     <div class="min-w-0 flex-1">
       <div class="font-600">将图片拖到这里上传</div>
-      <div class="mt-4px text-12px text-#999">支持 JPG、PNG、WebP、GIF，上传后自动处理</div>
+      <div id="asset-image-upload-hint" class="mt-4px text-12px text-#999">
+        支持 {{ IMAGE_UPLOAD_TYPES.label }}。单张不超过 {{ IMAGE_UPLOAD_MAX_MIB }} MiB，每批最多
+        {{ ASSET_IMAGE_BATCH_MAX_FILES }} 张，总大小不超过 {{ ASSET_IMAGE_BATCH_MAX_MIB }} MiB。
+      </div>
     </div>
-    <NUpload
-      v-if="canUpload"
-      ref="nUploadRef"
-      accept="image/jpeg,image/png,image/webp,image/gif"
-      multiple
-      :default-upload="false"
-      :show-file-list="false"
-      @change="handleUploadChange"
-    >
-      <NButton secondary :loading="uploading">选择本地图片</NButton>
-    </NUpload>
+    <div v-if="canUpload" class="ml-auto flex-none">
+      <input
+        ref="pickerRef"
+        type="file"
+        :accept="IMAGE_UPLOAD_TYPES.accept"
+        multiple
+        hidden
+        :disabled="uploading"
+        @change="handlePicker"
+      />
+      <NButton secondary :loading="uploading" aria-describedby="asset-image-upload-hint" @click="pickerRef?.click()">
+        选择本地图片
+      </NButton>
+    </div>
   </div>
 </template>
 
@@ -109,12 +109,6 @@ function handleDragLeave() {
   transition:
     border-color 0.2s ease,
     background-color 0.2s ease;
-}
-
-.upload-guide > :deep(.n-upload) {
-  flex: 0 0 auto;
-  width: auto;
-  margin-left: auto;
 }
 
 .upload-guide--dragging {

@@ -2,14 +2,17 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { uploadArticleImage } from '@/views/operation-management/article-edit/hooks/use-article-image-upload';
+import {
+  uploadArticleCoverImage,
+  uploadArticleImage
+} from '@/views/operation-management/article-edit/hooks/use-article-image-upload';
 import { analyzeArticleHtml } from '@/views/operation-management/article-edit/utils/article-html';
 import {
   getDraftValidationIssue,
   getPublishRequiredIssue
 } from '@/views/operation-management/article-edit/utils/article-validation';
 
-const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn(), fetchArticleImageUploadCover: vi.fn() }));
 vi.mock('@/service/api', () => api);
 
 const { JSDOM } = createRequire(import.meta.url)('jsdom') as { JSDOM: new () => { window: Window } };
@@ -61,9 +64,23 @@ describe('文章内容及上传', () => {
       uploadArticleImage(new globalThis.File(['plain'], 'fake.jpg', { type: 'image/jpeg' }))
     ).rejects.toThrow('JPG');
     await expect(uploadArticleImage(new globalThis.File([], 'empty.png', { type: 'image/png' }))).rejects.toThrow();
-    const image = new globalThis.File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' });
-    await expect(uploadArticleImage(image)).rejects.toThrow('5 MiB');
+    const image = new globalThis.File([new Uint8Array(30 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' });
+    await expect(uploadArticleImage(image)).rejects.toThrow('30 MiB');
     expect(api.fetchArticleImageUpload).not.toHaveBeenCalled();
+  });
+
+  it('正文接受无 MIME 的 GIF，封面拒绝 GIF 并使用独立的封面接口', async () => {
+    const gif = new File(['GIF89a'], 'animated.gif');
+    api.fetchArticleImageUpload.mockResolvedValueOnce({ data: upload, error: null });
+    api.fetchArticleImageUploadCover.mockResolvedValueOnce({ data: upload, error: null });
+
+    await expect(uploadArticleImage(gif)).resolves.toEqual(upload);
+    expect(api.fetchArticleImageUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'image/gif' }));
+    await expect(uploadArticleCoverImage(gif)).rejects.toThrow('不支持 GIF');
+    expect(api.fetchArticleImageUploadCover).not.toHaveBeenCalled();
+    const cover = png();
+    await expect(uploadArticleCoverImage(cover)).resolves.toEqual(upload);
+    expect(api.fetchArticleImageUploadCover).toHaveBeenCalledExactlyOnceWith(cover);
   });
 
   it('网络或无效的图片响应不会被当作上传成功', async () => {

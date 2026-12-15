@@ -1,6 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router';
 import { useAppStore } from '@/store/modules/app';
+import { useTabStore } from '@/store/modules/tab';
 import type { ArticleSaveSource } from '@/views/operation-management/article-edit/typings';
 import { getArticleDraftId } from '../utils/article-draft';
 import { useArticleDraftStore } from '../store/article-draft-store';
@@ -14,6 +15,7 @@ interface LeaveOptions {
 /** 在离开前提供可重试的保存及明确放弃，刷新时使用浏览器原生提醒。 */
 export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   const router = useRouter();
+  const tabStore = useTabStore();
   const store = useArticleDraftStore();
   const show = ref(false);
   const leaving = ref(false);
@@ -86,10 +88,10 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
     if (!trying.value && resolveLeave) resolve(false);
   }
 
-  /** 返回已发布列表；导航异常时保留当前页供用户重试。 */
+  /** 成功返回文章管理后关闭编辑页签，保留列表原有状态。 */
   async function returnToList() {
     try {
-      await router.push({ name: 'operation-management_article', query: { tab: 'articles' } });
+      await tabStore.replaceTab('operation-management_article');
     } catch {
       window.$message?.error('未能返回文章列表，请重试。');
     }

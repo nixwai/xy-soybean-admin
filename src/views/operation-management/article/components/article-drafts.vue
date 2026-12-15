@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onActivated } from 'vue';
 import { NAlert, NCard, NDataTable, NSpace } from 'naive-ui';
 import { fetchArticleDraftList } from '@/service/api';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
@@ -26,7 +26,7 @@ const columns = computed(() =>
   })
 );
 
-onMounted(load);
+onActivated(load);
 </script>
 
 <template>

@@ -74,15 +74,19 @@ describe('文章 API 请求契约', () => {
     expect(request).toHaveBeenLastCalledWith({ url, method: 'post', data });
   });
 
-  it('使用名为 file 的 multipart 字段上传单张图片', () => {
+  it.each([
+    [api.fetchArticleImageUpload, '/article/image/upload'],
+    [api.fetchArticleImageUploadCover, '/article/image/upload-cover']
+  ] as const)('使用名为 file 的 multipart 字段上传单张图片，并使用图片上传超时', (upload, url) => {
     const file = new File(['test'], 'article.png', { type: 'image/png' });
 
-    api.fetchArticleImageUpload(file);
+    upload(file);
 
     const config = request.mock.lastCall?.[0];
     expect(config).toMatchObject({
-      url: '/article/image/upload',
+      url,
       method: 'post',
+      timeout: 120_000,
       headers: { 'Content-Type': 'multipart/form-data' }
     });
     expect(Array.from(config.data.keys())).toEqual(['file']);
