@@ -24,7 +24,7 @@ vi.mock('@/service/api', () => ({
   fetchArticleDraftReset: resetDraft
 }));
 
-const draft = { id: 'd1', revision: 3 };
+const draft = { id: 'd1', revision: 3, sourceVersionId: 'v1', title: '改过的草稿' };
 const mountedApps = new Set<ReturnType<typeof createApp>>();
 
 function mountEntry() {
@@ -100,7 +100,7 @@ describe('进入文章编辑', () => {
 
   it('编辑当前文章时复用后端返回的既有草稿，不替换内容', async () => {
     const entry = setup();
-    openDraft.mockResolvedValueOnce({ data: { draft, replacementRequired: true }, error: null });
+    openDraft.mockResolvedValueOnce({ data: { draft }, error: null });
 
     await entry.open('a1');
 
@@ -113,18 +113,18 @@ describe('进入文章编辑', () => {
     expect(resetDraft).not.toHaveBeenCalled();
   });
 
-  it('从历史版本编辑需先打开，再在确认后按当前修订重置', async () => {
+  it.each(['v1', 'v2'])('选择历史版本 %s 后，无论草稿来源是否相同都需确认才能覆盖', async sourceVersionId => {
     const entry = setup(true);
-    openDraft.mockResolvedValueOnce({ data: { draft, replacementRequired: true }, error: null });
+    openDraft.mockResolvedValueOnce({ data: { draft }, error: null });
     resetDraft.mockResolvedValueOnce({ data: { ...draft, revision: 4 }, error: null });
 
-    await entry.open('a1', 'v1');
+    await entry.open('a1', sourceVersionId);
 
-    expect(openDraft).toHaveBeenCalledExactlyOnceWith({ articleId: 'a1', sourceVersionId: 'v1' });
+    expect(openDraft).toHaveBeenCalledExactlyOnceWith({ articleId: 'a1', sourceVersionId });
     expect(entry.confirmReplacement).toHaveBeenCalledTimes(1);
     expect(openDraft).toHaveBeenCalledBefore(entry.confirmReplacement);
     expect(entry.confirmReplacement).toHaveBeenCalledBefore(resetDraft);
-    expect(resetDraft).toHaveBeenCalledExactlyOnceWith({ id: 'd1', revision: 3, sourceVersionId: 'v1' });
+    expect(resetDraft).toHaveBeenCalledExactlyOnceWith({ id: 'd1', revision: 3, sourceVersionId });
     expect(push).toHaveBeenCalledExactlyOnceWith({
       name: 'operation-management_article-edit',
       query: { draftId: 'd1' }
@@ -133,7 +133,7 @@ describe('进入文章编辑', () => {
 
   it('选择继续原草稿时不替换内容，替换冲突则保留当前界面', async () => {
     const cancelled = setup(false);
-    openDraft.mockResolvedValue({ data: { draft, replacementRequired: true }, error: null });
+    openDraft.mockResolvedValue({ data: { draft }, error: null });
 
     await cancelled.open('a1', 'v1');
     expect(resetDraft).not.toHaveBeenCalled();
@@ -193,13 +193,13 @@ describe('进入文章编辑', () => {
     window.$modal = { create: confirmation, destroyAll: vi.fn() };
     const entry = mountEntry();
     const response = Promise.withResolvers<{
-      data: { draft: typeof draft; replacementRequired: boolean };
+      data: { draft: typeof draft };
       error: null;
     }>();
     openDraft.mockReturnValueOnce(response.promise);
     const opening = entry.open('a1', 'v1');
     hasAuth.mockReturnValue(false);
-    response.resolve({ data: { draft, replacementRequired: true }, error: null });
+    response.resolve({ data: { draft }, error: null });
     await opening;
     expect(confirmation).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
@@ -209,13 +209,13 @@ describe('进入文章编辑', () => {
   it('历史抽屉关闭或切换目标后，不再应用上一个进入动作的迟到结果', async () => {
     const entry = setup(true);
     const response = Promise.withResolvers<{
-      data: { draft: typeof draft; replacementRequired: boolean };
+      data: { draft: typeof draft };
       error: null;
     }>();
     openDraft.mockReturnValueOnce(response.promise);
     const opening = entry.open('a1', 'v1');
     entry.invalidate();
-    response.resolve({ data: { draft, replacementRequired: true }, error: null });
+    response.resolve({ data: { draft }, error: null });
     await opening;
     expect(entry.confirmReplacement).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
@@ -226,7 +226,7 @@ describe('进入文章编辑', () => {
   it('替换请求在途时作废入口，迟到成功结果不触发跳转', async () => {
     const entry = setup(true);
     const response = Promise.withResolvers<{ data: typeof draft; error: null }>();
-    openDraft.mockResolvedValueOnce({ data: { draft, replacementRequired: true }, error: null });
+    openDraft.mockResolvedValueOnce({ data: { draft }, error: null });
     resetDraft.mockReturnValueOnce(response.promise);
 
     const opening = entry.open('a1', 'v1');
@@ -242,14 +242,14 @@ describe('进入文章编辑', () => {
   it('打开和替换返回非法草稿信息时不导航，也不发送重置请求', async () => {
     const entry = setup(true);
     openDraft.mockResolvedValueOnce({
-      data: { replacementRequired: true, draft: { id: 'd1', revision: -1 } },
+      data: { draft: { id: 'd1', revision: -1 } },
       error: null
     });
     await entry.open('a1', 'v1');
     expect(entry.confirmReplacement).not.toHaveBeenCalled();
     expect(resetDraft).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
-    openDraft.mockResolvedValueOnce({ data: { replacementRequired: true, draft }, error: null });
+    openDraft.mockResolvedValueOnce({ data: { draft }, error: null });
     resetDraft.mockResolvedValueOnce({ data: { id: 'wrong-draft', revision: 4 }, error: null });
     await entry.open('a1', 'v1');
     expect(push).not.toHaveBeenCalled();

@@ -42,9 +42,9 @@ export function useArticleDraftEntry() {
       const dialog = modal.create({
         preset: 'dialog',
         type: 'warning',
-        title: '这篇文章已有草稿',
+        title: '选择草稿编辑方式',
         maskClosable: false,
-        content: '使用选中的历史版本将替换当前草稿内容，已发布版本不受影响。也可以保留并继续编辑原草稿。',
+        content: '替换草稿会恢复到选中的历史版本，未发布的修改将丢失；也可以保留并继续编辑原草稿。',
         action: () => [
           h(NButton, { onClick: () => choose(null) }, () => '取消'),
           h(NButton, { onClick: () => choose(false) }, () => '继续原草稿'),
@@ -110,27 +110,25 @@ export function useArticleDraftEntry() {
         sourceVersionId ? { articleId, sourceVersionId } : { articleId }
       );
       if (!isCurrent() || error || !data) return undefined;
-      if (!isDraftTarget(data.draft) || typeof data.replacementRequired !== 'boolean') {
+      const { draft } = data;
+      if (!isDraftTarget(draft)) {
         window.$message?.error('服务器返回了无效的草稿信息，请重试。');
         return undefined;
       }
-      if (!sourceVersionId || !data.replacementRequired) return data.draft.id;
+      // 同一来源的草稿也可能已修改；历史入口始终由用户选择是否覆盖。
+      if (!sourceVersionId) return draft.id;
       const replace = await confirmReplacement();
       if (!isCurrent()) return undefined;
       if (replace === null) return undefined;
-      if (!replace) return data.draft.id;
+      if (!replace) return draft.id;
 
       const result = await fetchArticleDraftReset({
-        id: data.draft.id,
-        revision: data.draft.revision,
+        id: draft.id,
+        revision: draft.revision,
         sourceVersionId
       });
       if (!isCurrent() || result.error) return undefined;
-      if (
-        !isDraftTarget(result.data) ||
-        result.data?.id !== data.draft.id ||
-        result.data.revision <= data.draft.revision
-      ) {
+      if (!isDraftTarget(result.data) || result.data?.id !== draft.id || result.data.revision <= draft.revision) {
         window.$message?.error('未能确认草稿替换结果，请从我的草稿重新打开。');
         return undefined;
       }

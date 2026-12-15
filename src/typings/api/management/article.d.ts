@@ -154,10 +154,9 @@ declare namespace Api {
       sourceVersionId?: string;
     }
 
-    /** 返回当前草稿，以及使用目标版本前是否需要替换草稿。 */
+    /** 返回复用或新建的个人草稿。 */
     interface DraftOpenResponse {
       draft: Draft;
-      replacementRequired: boolean;
     }
 
     /** 确认以指定的历史版本替换草稿内容。 */

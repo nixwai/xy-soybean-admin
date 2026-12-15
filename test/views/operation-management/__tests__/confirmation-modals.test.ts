@@ -89,7 +89,7 @@ function expectModalClosed(text: string) {
 
 function mountDraftEntry(cached = false) {
   api.fetchArticleDraftOpen.mockResolvedValue({
-    data: { draft: { id: 'draft-1', revision: 1 }, replacementRequired: true },
+    data: { draft: { id: 'draft-1', revision: 1, sourceVersionId: 'v1' } },
     error: null
   });
   api.fetchArticleDraftReset.mockResolvedValue({ data: { id: 'draft-1', revision: 2 }, error: null });
@@ -150,7 +150,7 @@ describe('按需创建的确认弹窗', () => {
       });
     else expect(push).not.toHaveBeenCalled();
     expect(owner.pending.value).toBe(false);
-    await expectModalClosed('这篇文章已有草稿');
+    await expectModalClosed('选择草稿编辑方式');
   });
 
   it('退场期间拒绝新确认，退场后手动重试才能打开', async () => {
@@ -163,20 +163,20 @@ describe('按需创建的确认弹窗', () => {
     await first;
     await vi.waitFor(() => expect(owner.pending.value).toBe(false));
     await second;
-    await expectModalClosed('这篇文章已有草稿');
+    await expectModalClosed('选择草稿编辑方式');
     expect(push).not.toHaveBeenCalled();
 
     const third = owner.open('article-3', 'version-3');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
     document.querySelector<HTMLButtonElement>('.n-dialog__close')?.click();
     await third;
-    await expectModalClosed('这篇文章已有草稿');
+    await expectModalClosed('选择草稿编辑方式');
 
     const fourth = owner.open('article-4', 'version-4');
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
     unmountOwner();
     await fourth;
-    await expectModalClosed('这篇文章已有草稿');
+    await expectModalClosed('选择草稿编辑方式');
     expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
@@ -189,7 +189,7 @@ describe('按需创建的确认弹窗', () => {
     await nextTick();
     findButton('替换草稿')?.click();
     await opening;
-    await expectModalClosed('这篇文章已有草稿');
+    await expectModalClosed('选择草稿编辑方式');
     expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     expect(owner.pending.value).toBe(false);
@@ -201,7 +201,7 @@ describe('按需创建的确认弹窗', () => {
     await vi.waitFor(() => expect(findButton('替换草稿')).toBeDefined());
     unmountOwner();
     await opening;
-    await expectModalClosed('这篇文章已有草稿');
+    await expectModalClosed('选择草稿编辑方式');
     expect(api.fetchArticleDraftReset).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     expect(owner.pending.value).toBe(false);
