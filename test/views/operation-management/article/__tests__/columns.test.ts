@@ -19,6 +19,7 @@ vi.mock('naive-ui', () => ({
 const row: Api.Article.ArticleSummary = {
   id: '1',
   title: '文章',
+  coverUrl: 'https://example.com/cover.png',
   categoryId: '1',
   categoryName: '分类',
   currentVersionId: '1',
@@ -39,6 +40,7 @@ function renderStatus(canChangeStatus: boolean, updatingId: string | null = null
     canChangeStatus,
     entryPending: false,
     updatingId,
+    onPreviewCover: vi.fn(),
     onEdit: vi.fn(),
     onHistory: vi.fn(),
     onStatus
@@ -126,6 +128,7 @@ describe('文章渲染与净化职责边界', () => {
       canChangeStatus: false,
       entryPending: true,
       updatingId: null,
+      onPreviewCover: vi.fn(),
       onEdit,
       onHistory,
       onStatus: vi.fn()

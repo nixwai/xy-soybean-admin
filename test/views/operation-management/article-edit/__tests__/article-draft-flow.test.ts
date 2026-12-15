@@ -131,7 +131,14 @@ function dispatchBeforeUnload() {
 const published = ok({ articleId: 'article-1', versionId: 'published-1', version: 3 });
 
 function online(id: string, version: number) {
-  return ok({ id: 'article-1', title: '线上标题', currentVersionId: id, version, publishedAt: initial.updatedAt });
+  return ok({
+    id: 'article-1',
+    title: '线上标题',
+    coverUrl: 'https://example.com/cover.png',
+    currentVersionId: id,
+    version,
+    publishedAt: initial.updatedAt
+  });
 }
 
 describe('文章草稿保存和发布', () => {

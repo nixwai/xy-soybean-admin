@@ -60,6 +60,7 @@ declare namespace Api {
     interface ArticleSummary {
       id: string;
       title: string;
+      coverUrl: string;
       categoryId: string;
       categoryName: string;
       currentVersionId: string | null;

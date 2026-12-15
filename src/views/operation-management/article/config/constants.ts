@@ -1,5 +1,8 @@
 import type { ArticleBasicSearchModel, ArticleListSearchModel } from '@/views/operation-management/article/typings';
 
+/** 文章表格封面列宽度。 */
+export const ARTICLE_COVER_COLUMN_WIDTH = 260;
+
 /** 文章上下架筛选项。 */
 export const ARTICLE_STATUS_OPTIONS = [
   { label: '上架', value: 1 },

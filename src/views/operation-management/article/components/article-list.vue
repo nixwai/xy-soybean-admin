@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
-import { NAlert, NCard, NDataTable, NSpace } from 'naive-ui';
+import { computed, onMounted, ref } from 'vue';
+import { NAlert, NCard, NDataTable, NImagePreview, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
-import { createArticleSearch } from '../config/constants';
+import { ARTICLE_COVER_COLUMN_WIDTH, createArticleSearch } from '../config/constants';
 import { createArticleColumns } from '../utils/article-columns';
 import { toArticleFilters } from '../utils/article-filters';
 import { useArticleStatus } from '../hooks/use-article-status';
@@ -25,17 +25,26 @@ const { query, items, loading, errorText, pagination, load, search, reset } = us
   toFilters: toArticleFilters
 });
 const { updatingId, toggleStatus } = useArticleStatus(load);
+const coverPreviewUrl = ref('');
+const coverPreviewVisible = ref(false);
 const columns = computed(() =>
   createArticleColumns({
     canEdit: hasAuth(PERMISSION_CODE.ARTICLE_EDIT),
     canChangeStatus: hasAuth(PERMISSION_CODE.ARTICLE_STATUS),
     entryPending: props.entryPending,
     updatingId: updatingId.value,
+    onPreviewCover: handlePreviewCover,
     onEdit: id => emit('edit', id),
     onHistory: row => emit('history', row),
     onStatus: toggleStatus
   })
 );
+
+/** 所有封面链接共用预览，用户打开时才提供图片地址。 */
+function handlePreviewCover(coverUrl: string) {
+  coverPreviewUrl.value = coverUrl;
+  coverPreviewVisible.value = true;
+}
 
 onMounted(load);
 </script>
@@ -55,8 +64,25 @@ onMounted(load);
         :loading="loading"
         :pagination="pagination"
         :row-key="row => row.id"
-        :scroll-x="1240"
+        :scroll-x="1240 + ARTICLE_COVER_COLUMN_WIDTH"
       />
+      <NImagePreview v-model:show="coverPreviewVisible" :src="coverPreviewUrl" />
     </NCard>
   </NSpace>
 </template>
+
+<style scoped>
+:deep(.article-cover-link) {
+  display: block;
+  min-height: 24px;
+  overflow: hidden;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:deep(.article-cover-link:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+</style>

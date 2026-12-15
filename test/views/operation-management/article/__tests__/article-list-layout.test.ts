@@ -30,7 +30,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回时保留原先筛选', async () => {
+function mountPage() {
   const root = document.createElement('div');
   document.body.append(root);
   const app = createApp(ArticlePage).use(createPinia());
@@ -41,7 +41,11 @@ it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回�
     app.unmount();
     root.remove();
   };
+  return root;
+}
 
+it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回时保留原先筛选', async () => {
+  const root = mountPage();
   const button = (label: string) =>
     [...root.querySelectorAll('button')].find(node => node.textContent?.trim() === label);
   const visible = (element: Element) => !element.closest('[style*="display: none"]');
@@ -75,4 +79,54 @@ it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回�
   const articleInput = [...root.querySelectorAll<HTMLInputElement>('input[aria-label="文章标题"]')].find(visible);
   expect(articleInput?.value).toBe('保留文章筛选');
   expect(api.fetchArticleList).toHaveBeenCalledOnce();
+});
+
+const firstArticle = {
+  id: 'a1',
+  title: '文章一',
+  coverUrl: `https://example.com/covers/${'long-cover-name-'.repeat(8)}.png?w=800&h=400`,
+  categoryId: 'c1',
+  categoryName: '公告',
+  currentVersionId: 'v1',
+  version: 1,
+  isOnline: true,
+  createdBy: 'u1',
+  createdByName: '运营',
+  createdAt: '2026-12-04T01:00:00.000Z',
+  publishedBy: 'u1',
+  publishedByName: '运营',
+  publishedAt: '2026-12-04T01:00:00.000Z'
+} satisfies Api.Article.ArticleSummary;
+const secondArticle = { ...firstArticle, id: 'a2', title: '文章二', coverUrl: 'https://example.com/cover-2.png' };
+
+it('在标题后显示完整封面链接，点击才打开共用预览并可用 Escape 关闭', async () => {
+  api.fetchArticleList.mockResolvedValue({
+    data: { items: [firstArticle, secondArticle], total: 2, totalPages: 1 },
+    error: null
+  });
+  const root = mountPage();
+  const previewImage = () => document.querySelector('.n-image-preview-container img');
+  await vi.waitFor(() => expect(root.querySelector('tbody')?.textContent).toContain(firstArticle.title));
+  expect([...root.querySelectorAll('th')].slice(0, 2).map(cell => cell.textContent)).toEqual(['文章标题', '封面']);
+  expect(root.querySelector('img')).toBeNull();
+  expect(previewImage()).toBeNull();
+
+  for (const { coverUrl } of [firstArticle, secondArticle]) {
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('tbody a')];
+    expect(links.map(link => link.getAttribute('href'))).toContain(coverUrl);
+    const link = links.find(node => node.getAttribute('href') === coverUrl);
+    expect(link?.textContent).toBe(coverUrl);
+    expect(link?.title).toBe(coverUrl);
+    expect(link?.tabIndex).toBe(0);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link!.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+
+    await nextTick();
+    expect(document.querySelectorAll('.n-image-preview-container')).toHaveLength(1);
+    expect(previewImage()?.getAttribute('src')).toBe(coverUrl);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await vi.waitFor(() => expect(document.querySelector('.n-image-preview-overlay')).toBeNull());
+  }
 });

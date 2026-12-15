@@ -2,16 +2,37 @@ import { h } from 'vue';
 import { NButton, NSpace, NSwitch } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
 import { formatDateTime } from '@/utils/datetime';
+import { ARTICLE_COVER_COLUMN_WIDTH } from '../config/constants';
 
 type ArticleColumnOptions = {
   canEdit: boolean;
   canChangeStatus: boolean;
   entryPending: boolean;
   updatingId: string | null;
+  onPreviewCover: (coverUrl: string) => void;
   onEdit: (articleId: string) => void;
   onHistory: (row: Api.Article.ArticleSummary) => void;
   onStatus: (row: Api.Article.ArticleSummary) => Promise<void>;
 };
+
+function renderArticleCover(coverUrl: string, onPreview: ArticleColumnOptions['onPreviewCover']) {
+  // 仅将 HTTP(S) 图片地址用作可导航链接。
+  if (!/^https?:\/\//i.test(coverUrl)) return coverUrl;
+
+  return h(
+    'a',
+    {
+      class: 'article-cover-link',
+      href: coverUrl,
+      title: coverUrl,
+      onClick: (event: MouseEvent) => {
+        event.preventDefault();
+        onPreview(coverUrl);
+      }
+    },
+    coverUrl
+  );
+}
 
 function renderArticleStatus(row: Api.Article.ArticleSummary, options: ArticleColumnOptions) {
   return h(
@@ -52,10 +73,16 @@ function renderArticleActions(row: Api.Article.ArticleSummary, options: ArticleC
   );
 }
 
-/** 文章表格按权限提供编辑、历史及上下架操作。 */
+/** 生成文章列表的展示列和按权限提供的操作列。 */
 export function createArticleColumns(options: ArticleColumnOptions): DataTableColumns<Api.Article.ArticleSummary> {
   return [
     { title: '文章标题', key: 'title', minWidth: 200, ellipsis: { tooltip: true } },
+    {
+      title: '封面',
+      key: 'coverUrl',
+      width: ARTICLE_COVER_COLUMN_WIDTH,
+      render: row => renderArticleCover(row.coverUrl, options.onPreviewCover)
+    },
     { title: '分类', key: 'categoryName', width: 120, ellipsis: { tooltip: true } },
     { title: '当前版本', key: 'version', width: 90, render: row => `v${row.version}` },
     {

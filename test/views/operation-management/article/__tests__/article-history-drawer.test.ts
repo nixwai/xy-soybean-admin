@@ -11,6 +11,7 @@ const timestamp = '2026-12-14T00:00:00Z';
 const article: Api.Article.ArticleSummary = {
   id: 'a1',
   title: '测试文章',
+  coverUrl: 'https://example.com/cover.png',
   categoryId: 'c1',
   categoryName: '测试分类',
   currentVersionId: 'v1',
