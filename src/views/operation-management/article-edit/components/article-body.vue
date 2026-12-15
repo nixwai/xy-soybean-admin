@@ -79,7 +79,8 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
 }
 
 .article-body-card :deep(.ck-content figure.image) {
-  width: min(300px, 100%);
+  width: 100%;
+  max-width: 276px;
   margin-inline: 0 auto;
 }
 
