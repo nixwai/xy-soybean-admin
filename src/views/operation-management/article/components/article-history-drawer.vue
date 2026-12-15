@@ -10,10 +10,14 @@ import { usePaginatedList } from '@/hooks/common/paginated-list';
 
 const article = shallowRef<Api.Article.ArticleSummary | null>(null);
 const props = defineProps<{ entryPending: boolean }>();
-const emit = defineEmits<{ editVersion: [articleId: string, versionId: string]; contextChanged: [] }>();
+const emit = defineEmits<{
+  editVersion: [articleId: string, versionId: string];
+  preview: [query: Api.Article.ContentQuery];
+  contextChanged: [];
+}>();
 
 const { hasAuth } = useAuth();
-/** 版本入口的编辑权限在组件创建时判定一次。 */
+/** 从历史版本编辑仍需文章编辑权限。 */
 const canEdit = hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
 
 const { items, loading, errorText, pagination, load, clear, reset } = usePaginatedList(fetchArticleVersionList, {
@@ -33,18 +37,16 @@ defineExpose({ open });
 
 function renderVersion(row: Api.Article.VersionSummary) {
   return h(NSpace, { size: 6, align: 'center', wrap: false }, () => [
-    canEdit
-      ? h(
-          NButton,
-          {
-            text: true,
-            type: 'primary',
-            disabled: props.entryPending,
-            onClick: () => emit('editVersion', row.articleId, row.id)
-          },
-          () => `v${row.version}`
-        )
-      : `v${row.version}`,
+    h(
+      NButton,
+      {
+        text: true,
+        type: 'primary',
+        'aria-haspopup': 'dialog',
+        onClick: () => emit('preview', { id: row.articleId, versionId: row.id })
+      },
+      () => `v${row.version}`
+    ),
     row.id === article.value?.currentVersionId ? h(NTag, { size: 'small', type: 'success' }, () => '当前版本') : null
   ]);
 }

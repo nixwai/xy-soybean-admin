@@ -5,8 +5,8 @@ import type {
   ArticlePublishState,
   ArticleSaveIssue
 } from '@/views/operation-management/article-edit/typings';
-import { analyzeArticleHtml, readStoredArticleImages } from '../utils/article-html';
-import { isArticleImageUrl } from '../utils/article-image-url';
+import { analyzeArticleHtml, readStoredArticleImages } from '@/views/operation-management/utils/article-html';
+import { isArticleImageUrl } from '@/views/operation-management/utils/article-image-url';
 import { getDraftValidationIssue, getPublishRequiredIssue } from '../utils/article-validation';
 
 interface ArticleDraftState {

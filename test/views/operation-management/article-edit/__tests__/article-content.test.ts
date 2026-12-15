@@ -6,11 +6,11 @@ import {
   uploadArticleCoverImage,
   uploadArticleImage
 } from '@/views/operation-management/article-edit/hooks/use-article-image-upload';
-import { analyzeArticleHtml } from '@/views/operation-management/article-edit/utils/article-html';
 import {
   getDraftValidationIssue,
   getPublishRequiredIssue
 } from '@/views/operation-management/article-edit/utils/article-validation';
+import { analyzeArticleHtml } from '@/views/operation-management/utils/article-html';
 
 const api = vi.hoisted(() => ({ fetchArticleImageUpload: vi.fn(), fetchArticleImageUploadCover: vi.fn() }));
 vi.mock('@/service/api', () => api);

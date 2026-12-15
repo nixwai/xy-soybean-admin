@@ -1,8 +1,8 @@
 import { COVER_IMAGE_UPLOAD_TYPES } from '@/constants/image-upload';
 import { prepareImageUpload } from '@/utils/image-upload';
 import { fetchArticleImageUpload, fetchArticleImageUploadCover } from '@/service/api';
+import { isArticleImageUrl } from '@/views/operation-management/utils/article-image-url';
 import { getArticleRequestError } from '../utils/article-error';
-import { isArticleImageUrl } from '../utils/article-image-url';
 
 async function uploadImage(image: File, request: typeof fetchArticleImageUpload) {
   const { data, error } = await request(image).catch(() => {

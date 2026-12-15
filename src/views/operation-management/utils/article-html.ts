@@ -1,6 +1,6 @@
 import createDOMPurify from 'dompurify';
-import type { ArticleHtmlAnalysis } from '@/views/operation-management/article-edit/typings';
-import { ARTICLE_BODY_LIMIT } from '../config/article-limits';
+import type { ArticleHtmlAnalysis } from '@/views/operation-management/typings';
+import { ARTICLE_BODY_LIMIT } from '../config/article-content';
 import { isArticleImageUrl } from './article-image-url';
 
 const tags = [

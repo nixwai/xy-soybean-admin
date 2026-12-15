@@ -1,4 +1,4 @@
-import { ARTICLE_IMAGE_PATH } from '../config/article-limits';
+import { ARTICLE_IMAGE_PATH } from '../config/article-content';
 
 /** 识别无凭据、查询参数或片段的完整文章图片地址。 */
 export function isArticleImageUrl(value: unknown): value is string {

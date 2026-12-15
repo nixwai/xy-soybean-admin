@@ -9,6 +9,7 @@ type ArticleColumnOptions = {
   canChangeStatus: boolean;
   entryPending: boolean;
   updatingId: string | null;
+  onPreviewArticle: (id: string) => void;
   onPreviewCover: (coverUrl: string) => void;
   onEdit: (articleId: string) => void;
   onHistory: (row: Api.Article.ArticleSummary) => void;
@@ -76,7 +77,23 @@ function renderArticleActions(row: Api.Article.ArticleSummary, options: ArticleC
 /** 生成文章列表的展示列和按权限提供的操作列。 */
 export function createArticleColumns(options: ArticleColumnOptions): DataTableColumns<Api.Article.ArticleSummary> {
   return [
-    { title: '文章标题', key: 'title', minWidth: 200, ellipsis: { tooltip: true } },
+    {
+      title: '文章标题',
+      key: 'title',
+      minWidth: 200,
+      render: row =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'article-title-button',
+            title: row.title,
+            'aria-haspopup': 'dialog',
+            onClick: () => options.onPreviewArticle(row.id)
+          },
+          row.title
+        )
+    },
     {
       title: '封面',
       key: 'coverUrl',

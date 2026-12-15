@@ -40,6 +40,11 @@ export function fetchArticleDetail(params: ApiManagement.IdRequest) {
   return request<Api.Article.ArticleSummary>({ url: '/article/detail', method: 'get', params });
 }
 
+/** 按需读取文章的当前发布正文或指定的历史快照。 */
+export function fetchArticleContent(params: Api.Article.ContentQuery) {
+  return request<Api.Article.PublishedContent>({ url: '/article/content', method: 'get', params });
+}
+
 /** 更新文章的上架状态。 */
 export function fetchArticleStatus(data: Api.Article.StatusRequest) {
   return request<Api.Article.ArticleSummary>({ url: '/article/status', method: 'post', data });

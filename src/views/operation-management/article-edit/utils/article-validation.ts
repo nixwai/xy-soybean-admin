@@ -1,6 +1,8 @@
-import type { ArticleForm, ArticleHtmlAnalysis } from '@/views/operation-management/article-edit/typings';
-import { ARTICLE_BODY_LIMIT, ARTICLE_SUMMARY_LIMIT, ARTICLE_TITLE_LIMIT } from '../config/article-limits';
-import { isArticleImageUrl } from './article-image-url';
+import type { ArticleForm } from '@/views/operation-management/article-edit/typings';
+import { ARTICLE_BODY_LIMIT } from '@/views/operation-management/config/article-content';
+import type { ArticleHtmlAnalysis } from '@/views/operation-management/typings';
+import { isArticleImageUrl } from '@/views/operation-management/utils/article-image-url';
+import { ARTICLE_SUMMARY_LIMIT, ARTICLE_TITLE_LIMIT } from '../config/article-limits';
 
 /** 统计面向用户显示的 Unicode 字符数。 */
 export function countArticleCharacters(value: string) {

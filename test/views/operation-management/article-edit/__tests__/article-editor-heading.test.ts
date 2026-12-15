@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { ClassicEditor } from 'ckeditor5';
 import { createArticleEditorConfig } from '@/views/operation-management/article-edit/config/article-editor';
-import { analyzeArticleHtml } from '@/views/operation-management/article-edit/utils/article-html';
+import { analyzeArticleHtml } from '@/views/operation-management/utils/article-html';
 
 describe('文章正文标题', () => {
   it('标题 1 输出 h1，并与已有标题层级一起保留在正文和预览中', async () => {

@@ -10,14 +10,6 @@ export interface ArticleSaveIssue {
   message: string;
 }
 
-/** 预览清理后的正文及其发布校验结果。 */
-export interface ArticleHtmlAnalysis {
-  html: string;
-  visibleCharacters: number;
-  bytes: number;
-  hasInvalidImage: boolean;
-}
-
 /** 编辑器图片会话的上传、登记和反馈入口。 */
 export interface ArticleEditorImageActions {
   beginUpload: () => () => void;

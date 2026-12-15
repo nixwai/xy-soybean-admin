@@ -91,6 +91,26 @@ const { config, errorText, failed, editorKey, initialData, bindEditor, reportFai
   height: auto;
 }
 
+.article-body-card :deep(.ck-content :is(h1, h2, h3, h4)) {
+  font-weight: 600;
+}
+
+.article-body-card :deep(.ck-content h1) {
+  font-size: 1.75em;
+}
+
+.article-body-card :deep(.ck-content h2) {
+  font-size: 1.5em;
+}
+
+.article-body-card :deep(.ck-content h3) {
+  font-size: 1.25em;
+}
+
+.article-body-card :deep(.ck-content h4) {
+  font-size: 1.125em;
+}
+
 .article-body-card :deep(.ck-content ol),
 .article-body-card :deep(.ck-content ul) {
   padding-inline-start: 1.6em;

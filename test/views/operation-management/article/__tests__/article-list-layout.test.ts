@@ -6,16 +6,23 @@ import ArticlePage from '@/views/operation-management/article/index.vue';
 
 const api = vi.hoisted(() => ({
   fetchArticleList: vi.fn(),
+  fetchArticleContent: vi.fn(),
+  fetchArticleVersionList: vi.fn(),
   fetchArticleDraftList: vi.fn(),
   fetchArticleCategoryOptions: vi.fn()
 }));
 vi.mock('@/service/api', () => api);
-vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth: () => true }) }));
-vi.mock('@/views/operation-management/article/hooks/use-article-draft-entry', () => ({
-  useArticleDraftEntry: () => ({ create: vi.fn(), open: vi.fn(), resume: vi.fn(), pending: false, invalidate: vi.fn() })
+const hasAuth = vi.fn(() => true);
+vi.mock('@/hooks/business/auth', () => ({ useAuth: () => ({ hasAuth }) }));
+const draftEntry = vi.hoisted(() => ({
+  create: vi.fn(),
+  open: vi.fn(),
+  resume: vi.fn(),
+  pending: false,
+  invalidate: vi.fn()
 }));
-vi.mock('@/views/operation-management/article/components/article-history-drawer.vue', () => ({
-  default: { render: () => null }
+vi.mock('@/views/operation-management/article/hooks/use-article-draft-entry', () => ({
+  useArticleDraftEntry: () => draftEntry
 }));
 
 let dispose: (() => void) | undefined;
@@ -27,6 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   dispose?.();
+  hasAuth.mockReset().mockReturnValue(true);
   vi.resetAllMocks();
 });
 
@@ -151,4 +159,109 @@ it('在标题后显示完整封面链接，点击才打开共用预览并可用 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await vi.waitFor(() => expect(document.querySelector('.n-image-preview-overlay')).toBeNull());
   }
+});
+
+const response = (versionId: string, title: string, articleId = firstArticle.id) => ({
+  data: {
+    articleId,
+    versionId,
+    title,
+    summary: '发布摘要',
+    coverUrl: firstArticle.coverUrl,
+    bodyHtml:
+      '<h1>发布正文</h1><ol><li class="ck-list-marker-bold"><strong>列表</strong></li></ol>' +
+      '<figure class="image"><img src="https://example.com/images/content.png" onerror="alert(1)"></figure>' +
+      '<p><img src="https://example.com/invalid.png"></p><script>window.invalid = true</script>'
+  },
+  error: null
+});
+
+function buttonIn(root: ParentNode, label: string) {
+  const button = [...root.querySelectorAll('button')].find(node => node.textContent?.trim() === label);
+  if (!button) throw new Error(`未找到按钮：${label}`);
+  return button;
+}
+
+function showArticles() {
+  api.fetchArticleList.mockResolvedValue({
+    data: { items: [{ ...firstArticle, isOnline: false }, secondArticle], total: 2, totalPages: 1 },
+    error: null
+  });
+}
+
+it('下架文章标题按需查询当前发布正文，返回内容经清洗且不渲染封面', async () => {
+  showArticles();
+  api.fetchArticleContent.mockResolvedValue(response('v2', '当前发布标题'));
+  const root = mountPage();
+  const trigger = await vi.waitFor(() => buttonIn(root, firstArticle.title));
+  expect(trigger.title).toBe(firstArticle.title);
+  expect(api.fetchArticleContent).not.toHaveBeenCalled();
+  trigger.click();
+  const phone = await vi.waitFor(() => {
+    const preview = document.querySelector('.phone-scroll');
+    expect(preview).not.toBeNull();
+    return preview!;
+  });
+  expect(api.fetchArticleContent).toHaveBeenCalledExactlyOnceWith({ id: firstArticle.id });
+  expect(phone.querySelector('h3')?.textContent).toBe('当前发布标题');
+  expect(phone.querySelector('h1')?.textContent).toBe('发布正文');
+  expect(phone.querySelector('li')?.className).toBe('ck-list-marker-bold');
+  expect(phone.querySelectorAll('img')).toHaveLength(1);
+  expect(phone.querySelector('img')?.getAttribute('src')).toBe('https://example.com/images/content.png');
+  expect(phone.querySelector('img')?.hasAttribute('onerror')).toBe(false);
+  expect(phone.querySelector('script')).toBeNull();
+});
+
+it('只读账号可预览选中的历史版本，Escape 关闭预览后抽屉与焦点保留', async () => {
+  hasAuth.mockReturnValue(false);
+  showArticles();
+  api.fetchArticleVersionList.mockResolvedValue({
+    data: { items: [{ ...firstArticle, id: 'v1', articleId: firstArticle.id }], total: 1, totalPages: 1 },
+    error: null
+  });
+  api.fetchArticleContent.mockResolvedValue(response('v1', '历史发布标题'));
+  const root = mountPage();
+  (await vi.waitFor(() => buttonIn(root, '历史'))).click();
+  expect(draftEntry.invalidate).toHaveBeenCalledOnce();
+  const trigger = await vi.waitFor(() => buttonIn(document.body, 'v1'));
+  expect(document.body.textContent).not.toContain('从此版本编辑');
+  expect(api.fetchArticleContent).not.toHaveBeenCalled();
+  trigger.focus();
+  trigger.click();
+  await vi.waitFor(() => expect(document.querySelector('.phone-title')?.textContent).toBe('历史发布标题'));
+  expect(api.fetchArticleContent).toHaveBeenCalledExactlyOnceWith({ id: firstArticle.id, versionId: 'v1' });
+  document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+  await vi.waitFor(() => expect(document.querySelector('.phone-scroll')).toBeNull());
+  expect(buttonIn(document.body, 'v1')).toBe(trigger);
+  expect(document.activeElement).toBe(trigger);
+  expect(api.fetchArticleVersionList).toHaveBeenCalledOnce();
+  expect(draftEntry.open).not.toHaveBeenCalled();
+});
+
+it('离开列表作废请求，重开失败后可重试且旧正文不会覆盖新预览', async () => {
+  showArticles();
+  const first = Promise.withResolvers<ReturnType<typeof response>>();
+  api.fetchArticleContent
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ data: null, error: new Error('网络不可用') })
+    .mockResolvedValueOnce(response('v3', '新目标正文', secondArticle.id));
+  const showPage = ref(true);
+  const root = mountPage(showPage);
+  (await vi.waitFor(() => buttonIn(root, firstArticle.title))).click();
+  showPage.value = false;
+  await nextTick();
+  showPage.value = true;
+  await nextTick();
+  (await vi.waitFor(() => buttonIn(root, secondArticle.title))).click();
+  (await vi.waitFor(() => buttonIn(document.body, '重试加载'))).click();
+  await vi.waitFor(() => expect(document.querySelector('.phone-title')?.textContent).toBe('新目标正文'));
+  first.resolve(response('v2', '迟到的旧内容'));
+  await first.promise;
+  await nextTick();
+  expect(document.querySelector('.phone-title')?.textContent).toBe('新目标正文');
+  expect(api.fetchArticleContent.mock.calls).toEqual([
+    [{ id: firstArticle.id }],
+    [{ id: secondArticle.id }],
+    [{ id: secondArticle.id }]
+  ]);
 });

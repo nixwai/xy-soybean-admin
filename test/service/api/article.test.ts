@@ -16,6 +16,8 @@ describe('文章 API 请求契约', () => {
     [() => api.fetchArticleCategoryOptions(pageQuery), '/article/category-options', pageQuery],
     [() => api.fetchArticleList({ ...pageQuery, isOnline: false }), '/article/list', { ...pageQuery, isOnline: false }],
     [() => api.fetchArticleDetail({ id: 'a1' }), '/article/detail', { id: 'a1' }],
+    [() => api.fetchArticleContent({ id: '31' }), '/article/content', { id: '31' }],
+    [() => api.fetchArticleContent({ id: '31', versionId: '71' }), '/article/content', { id: '31', versionId: '71' }],
     [
       () => api.fetchArticleVersionList({ ...pageQuery, articleId: 'a1' }),
       '/article/version/list',

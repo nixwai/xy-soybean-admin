@@ -40,6 +40,7 @@ function renderStatus(canChangeStatus: boolean, updatingId: string | null = null
     canChangeStatus,
     entryPending: false,
     updatingId,
+    onPreviewArticle: vi.fn(),
     onPreviewCover: vi.fn(),
     onEdit: vi.fn(),
     onHistory: vi.fn(),
@@ -65,14 +66,6 @@ describe('文章列表状态开关', () => {
   it('缺少操作权限或请求在途时禁用开关', () => {
     expect(renderStatus(false).vnode.props?.disabled).toBe(true);
     expect(renderStatus(true, '1').vnode.props).toMatchObject({ disabled: true, loading: true });
-  });
-
-  it('历史抽屉切换上下文时作废进入动作，页面模板必须接上失效事件', () => {
-    const page = readFileSync(
-      new URL('../../../../../src/views/operation-management/article/index.vue', import.meta.url),
-      'utf8'
-    );
-    expect(page).toContain('@context-changed="invalidate"');
   });
 });
 
@@ -113,7 +106,7 @@ describe('文章渲染与净化职责边界', () => {
     'article/components/article-history-drawer.vue',
     'article-edit/config/article-editor.ts',
     'article-edit/hooks/use-article-editor-images.ts',
-    'article-edit/utils/article-html.ts'
+    'utils/article-html.ts'
   ])('%s 的实际函数及回调均少于 50 行', file => {
     const lengths = functionLengths(file);
     expect(lengths.length).toBeGreaterThan(0);
@@ -128,6 +121,7 @@ describe('文章渲染与净化职责边界', () => {
       canChangeStatus: false,
       entryPending: true,
       updatingId: null,
+      onPreviewArticle: vi.fn(),
       onPreviewCover: vi.fn(),
       onEdit,
       onHistory,

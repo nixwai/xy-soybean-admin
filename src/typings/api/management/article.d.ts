@@ -84,6 +84,32 @@ declare namespace Api {
       articleId: string;
     }
 
+    /** 不传版本 ID 时读取文章当前发布版本。 */
+    interface ContentQuery extends ApiManagement.IdRequest {
+      versionId?: string;
+    }
+
+    /** 已发布版本的完整正文与当前文章上下架状态。 */
+    interface PublishedContent {
+      articleId: string;
+      versionId: string;
+      version: number;
+      title: string;
+      summary: string;
+      categoryId: string;
+      categoryName: string;
+      coverUrl: string;
+      bodyHtml: string;
+      sourceVersionId: string | null;
+      isOnline: boolean;
+      publishedBy: string;
+      publishedByName: string;
+      publishedAt: string;
+      onlineChangedBy: string;
+      onlineChangedByName: string;
+      onlineChangedAt: string;
+    }
+
     /** 不可变的已发布版本记录。 */
     interface VersionSummary {
       id: string;
