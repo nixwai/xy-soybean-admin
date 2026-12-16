@@ -66,6 +66,7 @@ declare namespace Api {
       currentVersionId: string | null;
       version: number;
       isOnline: boolean;
+      readCount: number;
       createdBy: string;
       createdByName: string;
       createdAt: string;

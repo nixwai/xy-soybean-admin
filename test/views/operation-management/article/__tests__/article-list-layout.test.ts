@@ -120,6 +120,7 @@ const firstArticle = {
   currentVersionId: 'v1',
   version: 1,
   isOnline: true,
+  readCount: 0,
   createdBy: 'u1',
   createdByName: '运营',
   createdAt: '2026-12-04T01:00:00.000Z',
@@ -128,6 +129,31 @@ const firstArticle = {
   publishedAt: '2026-12-04T01:00:00.000Z'
 } satisfies Api.Article.ArticleSummary;
 const secondArticle = { ...firstArticle, id: 'a2', title: '文章二', coverUrl: 'https://example.com/cover-2.png' };
+
+it('已发布文章列表展示接口返回的阅读量，包括零阅读', async () => {
+  api.fetchArticleList.mockResolvedValue({
+    data: {
+      items: [
+        { ...firstArticle, readCount: 0 },
+        { ...secondArticle, readCount: 42 }
+      ],
+      total: 2,
+      totalPages: 1
+    },
+    error: null
+  });
+  const root = mountPage();
+  await vi.waitFor(() => expect(root.querySelector('tbody')?.textContent).toContain(firstArticle.title));
+  const columnIndex = [...root.querySelectorAll('th')].findIndex(cell => cell.textContent === '阅读量');
+  expect(columnIndex).toBeGreaterThanOrEqual(0);
+  for (const [title, count] of [
+    [firstArticle.title, '0'],
+    [secondArticle.title, '42']
+  ]) {
+    const row = [...root.querySelectorAll('tbody tr')].find(item => item.textContent?.includes(title));
+    expect(row?.children[columnIndex]?.textContent).toBe(count);
+  }
+});
 
 it('在标题后显示完整封面链接，点击才打开共用预览并可用 Escape 关闭', async () => {
   api.fetchArticleList.mockResolvedValue({

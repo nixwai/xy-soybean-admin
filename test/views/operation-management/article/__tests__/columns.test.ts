@@ -25,6 +25,7 @@ const row: Api.Article.ArticleSummary = {
   currentVersionId: '1',
   version: 1,
   isOnline: true,
+  readCount: 0,
   createdBy: '1',
   createdByName: '运营',
   createdAt: '2026-12-04T01:00:00.000Z',

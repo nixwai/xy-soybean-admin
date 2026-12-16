@@ -69,7 +69,7 @@ onDeactivated(() => {
         :loading="loading"
         :pagination="pagination"
         :row-key="row => row.id"
-        :scroll-x="1240 + ARTICLE_COVER_COLUMN_WIDTH"
+        :scroll-x="1340 + ARTICLE_COVER_COLUMN_WIDTH"
       />
       <NImagePreview v-model:show="coverPreviewVisible" :src="coverPreviewUrl" />
     </NCard>

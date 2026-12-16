@@ -17,6 +17,7 @@ const article: Api.Article.ArticleSummary = {
   currentVersionId: 'v1',
   version: 1,
   isOnline: true,
+  readCount: 0,
   createdBy: 'u1',
   createdByName: '运营',
   createdAt: timestamp,

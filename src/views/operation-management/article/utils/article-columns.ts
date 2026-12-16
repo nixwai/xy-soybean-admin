@@ -108,6 +108,7 @@ export function createArticleColumns(options: ArticleColumnOptions): DataTableCo
       width: 100,
       render: row => renderArticleStatus(row, options)
     },
+    { title: '阅读量', key: 'readCount', width: 100 },
     { title: '创建人', key: 'createdByName', width: 110, ellipsis: { tooltip: true } },
     { title: '创建时间', key: 'createdAt', width: 165, render: row => formatDateTime(row.createdAt) },
     { title: '发布人', key: 'publishedByName', width: 110, ellipsis: { tooltip: true } },
