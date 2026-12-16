@@ -27,6 +27,8 @@ export function useAssetFolderTree() {
   const expandedKeys = ref<string[]>([]);
   const owners = ref<ApiManagement.AssetFolderOwnerTree[]>([]);
   const query = reactive<AssetTreeQueryModel>({ keyword: '' });
+  let loadedScope: boolean | undefined;
+  let lastRequest = 0;
   /** 全部视图保留账号根节点，个人视图仅展示当前账号的顶层文件夹。 */
   const completeTreeData = computed(() =>
     scopeAll.value ? buildAssetTree(owners.value) : buildPersonalAssetTree(owners.value)
@@ -41,19 +43,25 @@ export function useAssetFolderTree() {
 
   /** 按当前查看范围读取文件夹树，并清理已失效的展开与选中状态。 */
   async function loadTree() {
+    const request = ++lastRequest;
+    const scope = scopeAll.value;
     loading.value = true;
     try {
-      const { data, error } = scopeAll.value ? await fetchAssetFolderTreeAll() : await fetchAssetFolderTree();
-      if (error || !data) return;
+      const { data, error } = scope ? await fetchAssetFolderTreeAll() : await fetchAssetFolderTree();
+      if (request !== lastRequest || error || !data) return;
 
       owners.value = data.owners;
-      // 全部视图以账号为根，默认展开一层，避免文件夹必须再次点击才能看到。
-      expandedKeys.value = scopeAll.value ? owners.value.map(group => createOwnerAssetNode(group.owner).key) : [];
+      if (scope !== loadedScope) {
+        expandedKeys.value = scope ? owners.value.map(group => createOwnerAssetNode(group.owner).key) : [];
+        loadedScope = scope;
+      } else {
+        expandedKeys.value = expandedKeys.value.filter(key => findAssetTreeNode(completeTreeData.value, key));
+      }
       if (selectedKeys.value.length && !findAssetTreeNode(completeTreeData.value, selectedKeys.value[0])) {
         selectedKeys.value = [];
       }
     } finally {
-      loading.value = false;
+      if (request === lastRequest) loading.value = false;
     }
   }
 
@@ -65,9 +73,8 @@ export function useAssetFolderTree() {
     await loadTree();
   }
 
-  // 选中键由树控件维护，解析出的节点同步给共享上下文，供右侧图片区域消费。
-  watch(selectedKeys, keys => {
-    assetContext.setSelectedNode(findAssetTreeNode(completeTreeData.value, keys[0]));
+  watch([selectedKeys, completeTreeData], ([keys, tree]) => {
+    assetContext.setSelectedNode(findAssetTreeNode(tree, keys[0]));
   });
 
   return {

@@ -1,41 +1,33 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
-import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
-import type { PaginationProps } from 'naive-ui';
+import { computed } from 'vue';
+import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
+import { fetchUserList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
-import { PAGE_SIZE_OPTIONS } from '../config/constants';
+import { useListActivation } from '@/hooks/common/list-activation';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { createDefaultUserQuery } from './config/constants';
 import { createUserColumns } from './utils/user-columns';
-import { useUserQuery } from './hooks/use-user-query';
+import { toUserFilters } from './utils/user-filters';
 import { useUserStatus } from './hooks/use-user-status';
 import UserSearchForm from './components/user-search-form.vue';
 
 const { hasAuth } = useAuth();
-const canUpdate = computed(() => hasAuth(PERMISSION_CODE.USER_UPDATE));
-const { loading, items, total, page, pageSize, query, load, search, reset, changePage, changePageSize } =
-  useUserQuery();
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchUserList, {
+  createQuery: createDefaultUserQuery,
+  toFilters: toUserFilters
+});
 const { pendingId, toggle: toggleStatus } = useUserStatus({ onSuccess: load });
 
 const columns = computed(() =>
   createUserColumns({
-    canUpdate: canUpdate.value,
+    canUpdate: hasAuth(PERMISSION_CODE.USER_UPDATE),
     pendingStatusId: pendingId,
     onToggleStatus: toggleStatus
   })
 );
 
-const pagination = computed<PaginationProps>(() => ({
-  page: page.value,
-  pageSize: pageSize.value,
-  itemCount: total.value,
-  pageSizes: PAGE_SIZE_OPTIONS,
-  showSizePicker: true,
-  prefix: ({ itemCount }) => `共 ${itemCount} 条`,
-  onChange: changePage,
-  onUpdatePageSize: changePageSize
-}));
-
-onMounted(load);
+useListActivation(load);
 </script>
 
 <template>
@@ -48,6 +40,7 @@ onMounted(load);
       <template #header-extra>
         <NButton size="small" :loading="loading" @click="load">刷新</NButton>
       </template>
+      <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
       <NDataTable
         remote
         size="small"

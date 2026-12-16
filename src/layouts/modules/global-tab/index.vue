@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref, watch } from 'vue';
+import { nextTick, reactive, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useElementBounding } from '@vueuse/core';
 import { PageTab } from '@sa/materials';
@@ -20,10 +20,10 @@ const appStore = useAppStore();
 const themeStore = useThemeStore();
 const tabStore = useTabStore();
 
-const bsWrapper = ref<HTMLElement>();
-const { width: bsWrapperWidth, left: bsWrapperLeft } = useElementBounding(bsWrapper);
-const bsScroll = ref<InstanceType<typeof BetterScroll>>();
-const tabRef = ref<HTMLElement>();
+const bsWrapperRef = useTemplateRef<HTMLElement>('bsWrapperRef');
+const { width: bsWrapperWidth, left: bsWrapperLeft } = useElementBounding(bsWrapperRef);
+const betterScrollRef = useTemplateRef('betterScrollRef');
+const tabRef = useTemplateRef<HTMLElement>('tabRef');
 const isPCFlag = isPC();
 
 const TAB_DATA_ID = 'data-tab-id';
@@ -62,8 +62,8 @@ function scrollByClientX(clientX: number) {
   const currentX = clientX - bsWrapperLeft.value;
   const deltaX = currentX - bsWrapperWidth.value / 2;
 
-  if (bsScroll.value?.instance) {
-    const { maxScrollX, x: leftX, scrollBy } = bsScroll.value.instance;
+  if (betterScrollRef.value?.instance) {
+    const { maxScrollX, x: leftX, scrollBy } = betterScrollRef.value.instance;
 
     const rightX = maxScrollX - leftX;
     const update = deltaX > 0 ? Math.max(-deltaX, rightX) : Math.min(-deltaX, -leftX);
@@ -74,7 +74,7 @@ function scrollByClientX(clientX: number) {
 
 // Convert vertical wheel delta into horizontal tab scroll
 function handleWheel(e: WheelEvent) {
-  const bs = bsScroll.value?.instance;
+  const bs = betterScrollRef.value?.instance;
   if (!bs) return;
   // Do not intercept when there is no horizontal scroll space, keep native vertical scrolling
   if (bs.maxScrollX === 0) return;
@@ -198,8 +198,12 @@ init();
 
 <template>
   <DarkModeContainer class="size-full flex-y-center px-16px shadow-tab">
-    <div ref="bsWrapper" class="h-full flex-1-hidden" @wheel="handleWheel">
-      <BetterScroll ref="bsScroll" :options="{ scrollX: true, scrollY: false, click: !isPCFlag }" @click="removeFocus">
+    <div ref="bsWrapperRef" class="h-full flex-1-hidden" @wheel="handleWheel">
+      <BetterScroll
+        ref="betterScrollRef"
+        :options="{ scrollX: true, scrollY: false, click: !isPCFlag }"
+        @click="removeFocus"
+      >
         <div
           ref="tabRef"
           class="h-full flex pr-18px"

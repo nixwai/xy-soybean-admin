@@ -2,7 +2,7 @@ import { h } from 'vue';
 import type { Ref, VNode } from 'vue';
 import { NButton, NSpace, NTag, NTooltip } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { formatDateTime } from '../../utils/datetime';
+import { formatDateTime } from '@/utils/datetime';
 
 interface UserColumnHandlers {
   /** 当前管理员是否拥有用户更新权限。 */

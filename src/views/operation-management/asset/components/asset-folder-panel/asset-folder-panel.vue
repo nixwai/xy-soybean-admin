@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { onDeactivated, useTemplateRef } from 'vue';
 import { NButton, NCard, NDropdown, NEmpty, NSpace, NSpin, NSwitch, NTree } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
-import { useAuth } from '@/hooks/business/auth';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { useAssetFolderContextMenu } from './hooks/use-asset-folder-context-menu';
+import { useAssetFolderDelete } from './hooks/use-asset-folder-delete';
 import { useAssetFolderTree } from './hooks/use-asset-folder-tree';
 import AssetFolderSearch from './components/asset-folder-search.vue';
-import FolderDeleteModal from './components/folder-delete-modal.vue';
 import FolderFormModal from './components/folder-form-modal.vue';
 
 defineOptions({
   name: 'AssetFolderPanel'
 });
-
-const { hasAuth } = useAuth();
-/** 顶层新建入口仅要求新建权限；全部视图的进入已由 canViewAll 在范围切换处收口。 */
-const canCreateTopLevel = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_CREATE));
-const hasAllAssetRead = computed(() => hasAuth(PERMISSION_CODE.ASSET_FOLDER_ALL));
 
 const {
   canViewAll,
@@ -32,26 +27,27 @@ const {
 } = useAssetFolderTree();
 const { closeContextMenu, contextMenu, contextOptions, contextTarget, nodeProps } = useAssetFolderContextMenu();
 
-const formModalRef = ref<InstanceType<typeof FolderFormModal> | null>(null);
-const deleteModalRef = ref<InstanceType<typeof FolderDeleteModal> | null>(null);
+const folderFormModalRef = useTemplateRef('folderFormModalRef');
+const { open: openFolderDelete } = useAssetFolderDelete({ onSuccess: loadTree });
 
-/** 右键菜单动作分派，节点是否可操作由各动作流程判断。 */
+/** 分派右键菜单动作，删除仅接受文件夹节点。 */
 function handleContextMenuSelect(key: string | number) {
   closeContextMenu();
   const target = contextTarget.value;
   if (!target) return;
-  if (key === 'create') formModalRef.value?.openCreate(target);
-  else if (key === 'rename') formModalRef.value?.openRename(target);
-  else if (key === 'delete') deleteModalRef.value?.open(target);
+  if (key === 'create') folderFormModalRef.value?.openCreate(target);
+  else if (key === 'rename') folderFormModalRef.value?.openRename(target);
+  else if (key === 'delete' && target.nodeType === 'folder') openFolderDelete(target);
 }
 
 /** 顶层新建入口：全部视图手动指定拥有者，个人视图默认当前账号。 */
 function handleCreateTopLevel() {
-  if (scopeAll.value) formModalRef.value?.openGlobalCreate();
-  else formModalRef.value?.openCreate(personalOwnerNode.value);
+  if (scopeAll.value) folderFormModalRef.value?.openGlobalCreate();
+  else folderFormModalRef.value?.openCreate(personalOwnerNode.value);
 }
 
-onMounted(() => void loadTree());
+useListActivation(loadTree);
+onDeactivated(closeContextMenu);
 </script>
 
 <template>
@@ -59,7 +55,7 @@ onMounted(() => void loadTree());
     <template #header-extra>
       <NSpace align="center" :size="6">
         <NSwitch
-          v-if="hasAllAssetRead"
+          v-permission="PERMISSION_CODE.ASSET_FOLDER_ALL"
           :value="scopeAll"
           :disabled="!canViewAll"
           :rail-style="() => ({ minWidth: '72px' })"
@@ -70,8 +66,9 @@ onMounted(() => void loadTree());
           <template #checked>全部</template>
           <template #unchecked>个人</template>
         </NSwitch>
+        <!-- 顶层新建入口仅要求新建权限；全部视图的进入已由 canViewAll 在范围切换处收口。 -->
         <NButton
-          v-if="canCreateTopLevel"
+          v-permission="PERMISSION_CODE.ASSET_FOLDER_CREATE"
           quaternary
           circle
           size="small"
@@ -112,6 +109,5 @@ onMounted(() => void loadTree());
     @clickoutside="closeContextMenu"
   />
 
-  <FolderFormModal ref="formModalRef" @success="loadTree" />
-  <FolderDeleteModal ref="deleteModalRef" @success="loadTree" />
+  <FolderFormModal ref="folderFormModalRef" @success="loadTree" />
 </template>

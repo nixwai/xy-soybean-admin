@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onDeactivated, onUnmounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { NAlert, NDropdown, NEmpty, NImage, NPagination, NSpin, NTag } from 'naive-ui';
+import { useListActivation } from '@/hooks/common/list-activation';
 import { useAssetContextStore } from '@/views/operation-management/asset/store';
 import type { AssetImageAction, AssetImageQueryContext } from '@/views/operation-management/asset/typings';
 import { formatAssetImageSize, formatAssetImageType } from '../utils/asset-image';
@@ -17,9 +18,9 @@ const emit = defineEmits<{
 
 const { selectedNode, scopeAll } = storeToRefs(useAssetContextStore());
 const imageStore = useAssetImageStore();
-const { items, keyword, loading, page, pageSize, refreshKey, selectedImage, total } = storeToRefs(imageStore);
+const { errorText, items, keyword, loading, page, pageSize, refreshKey, selectedImage, total } =
+  storeToRefs(imageStore);
 const { canRead, getImageActions } = useAssetImageAccess();
-const loadError = ref(false);
 const {
   target: menuTarget,
   position: menuPosition,
@@ -38,21 +39,13 @@ const searchScopeLabel = computed(() => {
   return scopeAll.value ? '全部账号素材' : '个人素材';
 });
 
-/** 查询当前上下文对应的图片，并将请求失败转换为列表展示状态。 */
-async function reload(targetPage = page.value) {
+/** 查询当前上下文对应页的图片。 */
+function reload(targetPage = page.value, preserveSelection = false) {
   closeMenu();
-  loadError.value = false;
   const context: AssetImageQueryContext = canRead.value
     ? { node: selectedNode.value, scopeAll: scopeAll.value, keyword: keyword.value }
     : { node: null, scopeAll: false, keyword: '' };
-  const success = await imageStore.load(context, targetPage);
-  loadError.value = !success;
-  return success;
-}
-
-/** 切换图片分页。 */
-async function handlePageChange(value: number) {
-  await reload(value);
+  return imageStore.load(context, targetPage, preserveSelection);
 }
 
 function handleSelect(item: ApiManagement.AssetImage) {
@@ -79,19 +72,20 @@ function handleMenuSelect(key: string | number) {
   if (choice) emit('action', choice.action, choice.item);
 }
 
-watch(
-  [() => selectedNode.value?.key, scopeAll, keyword, canRead, refreshKey],
-  () => {
-    void reload(1);
-  },
-  { immediate: true }
-);
+watch([() => selectedNode.value?.key, scopeAll, keyword, canRead, refreshKey], () => {
+  void reload(1);
+});
 
+useListActivation(
+  () => reload(page.value, true),
+  () => reload()
+);
+onDeactivated(closeMenu);
 onUnmounted(imageStore.clearQuery);
 </script>
 
 <template>
-  <NAlert v-if="loadError" type="error" class="mb-16px" title="素材加载失败">请稍后重试或调整搜索条件。</NAlert>
+  <NAlert v-if="errorText" type="error" class="mb-16px" title="素材加载失败">{{ errorText }}</NAlert>
 
   <NSpin :show="loading">
     <div class="mb-12px h-8 flex items-center justify-between">
@@ -142,13 +136,7 @@ onUnmounted(imageStore.clearQuery);
       </button>
     </div>
     <div v-if="total" class="mt-16px flex justify-end">
-      <NPagination
-        :page="page"
-        :page-size="pageSize"
-        :item-count="total"
-        :page-slot="5"
-        @update:page="handlePageChange"
-      />
+      <NPagination :page="page" :page-size="pageSize" :item-count="total" :page-slot="5" @update:page="reload" />
     </div>
   </NSpin>
   <NDropdown

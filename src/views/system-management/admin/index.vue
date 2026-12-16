@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { NButton, NCard, NDataTable, NSpace } from 'naive-ui';
-import type { PaginationProps } from 'naive-ui';
+import { computed, useTemplateRef } from 'vue';
+import { NAlert, NButton, NCard, NDataTable, NSpace } from 'naive-ui';
+import { fetchAdminList } from '@/service/api';
 import { useAuthStore } from '@/store/modules/auth';
-import { PAGE_SIZE_OPTIONS } from '../config/constants';
-import { useRoleOptions } from '../hooks/use-role-options';
+import { useListActivation } from '@/hooks/common/list-activation';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { createDefaultAdminQuery } from './config/constants';
 import { createAdminColumns } from './utils/admin-columns';
-import { useAdminQuery } from './hooks/use-admin-query';
+import { toAdminFilters } from './utils/admin-filters';
 import { useAdminStatus } from './hooks/use-admin-status';
+import { useRoleOptions } from './hooks/use-role-options';
 import AdminDeleteModal from './components/admin-delete-modal.vue';
 import AdminFormModal from './components/admin-form-modal.vue';
 import AdminPasswordModal from './components/admin-password-modal.vue';
@@ -15,46 +17,37 @@ import AdminRoleModal from './components/admin-role-modal.vue';
 import AdminSearchForm from './components/admin-search-form.vue';
 
 const authStore = useAuthStore();
-const { loading, items, total, page, pageSize, query, load, search, reset, changePage, changePageSize } =
-  useAdminQuery();
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchAdminList, {
+  createQuery: createDefaultAdminQuery,
+  toFilters: toAdminFilters
+});
 const { roleLoading, roles, roleNameMap, loadRoles } = useRoleOptions();
 const { pendingId, toggle: toggleStatus } = useAdminStatus({ onSuccess: load });
 
-const formModalRef = ref<InstanceType<typeof AdminFormModal> | null>(null);
-const roleModalRef = ref<InstanceType<typeof AdminRoleModal> | null>(null);
-const passwordModalRef = ref<InstanceType<typeof AdminPasswordModal> | null>(null);
-const deleteModalRef = ref<InstanceType<typeof AdminDeleteModal> | null>(null);
+const adminFormModalRef = useTemplateRef('adminFormModalRef');
+const adminRoleModalRef = useTemplateRef('adminRoleModalRef');
+const adminPasswordModalRef = useTemplateRef('adminPasswordModalRef');
+const adminDeleteModalRef = useTemplateRef('adminDeleteModalRef');
 
 const columns = computed(() =>
   createAdminColumns({
     roleNameMap,
     currentAdminId: authStore.userInfo.userId,
     pendingStatusId: pendingId,
-    onEdit: row => formModalRef.value?.openEdit(row),
-    onRoleAssign: row => roleModalRef.value?.open(row),
-    onPassword: row => passwordModalRef.value?.open(row),
-    onDelete: row => deleteModalRef.value?.open(row),
+    onEdit: row => adminFormModalRef.value?.openEdit(row),
+    onRoleAssign: row => adminRoleModalRef.value?.open(row),
+    onPassword: row => adminPasswordModalRef.value?.open(row),
+    onDelete: row => adminDeleteModalRef.value?.open(row),
     onToggleStatus: toggleStatus
   })
 );
-
-const pagination = computed<PaginationProps>(() => ({
-  page: page.value,
-  pageSize: pageSize.value,
-  itemCount: total.value,
-  pageSizes: PAGE_SIZE_OPTIONS,
-  showSizePicker: true,
-  prefix: ({ itemCount }) => `共 ${itemCount} 条`,
-  onChange: changePage,
-  onUpdatePageSize: changePageSize
-}));
 
 /** 同时刷新管理员列表和角色选项，保证角色名称展示与最新数据一致。 */
 async function refresh() {
   await Promise.all([load(), loadRoles()]);
 }
 
-onMounted(refresh);
+useListActivation(refresh);
 </script>
 
 <template>
@@ -67,9 +60,10 @@ onMounted(refresh);
       <template #header-extra>
         <NSpace :size="8">
           <NButton size="small" :loading="loading" @click="refresh">刷新</NButton>
-          <NButton size="small" type="primary" @click="formModalRef?.openCreate()">新增管理员</NButton>
+          <NButton size="small" type="primary" @click="adminFormModalRef?.openCreate()">新增管理员</NButton>
         </NSpace>
       </template>
+      <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
       <NDataTable
         remote
         size="small"
@@ -80,10 +74,10 @@ onMounted(refresh);
         :scroll-x="1180"
         :row-key="row => row.id"
       />
-      <AdminFormModal ref="formModalRef" @success="load" />
-      <AdminRoleModal ref="roleModalRef" :roles="roles" :roles-loading="roleLoading" @success="load" />
-      <AdminPasswordModal ref="passwordModalRef" @success="load" />
-      <AdminDeleteModal ref="deleteModalRef" @success="load" />
+      <AdminFormModal ref="adminFormModalRef" @success="load" />
+      <AdminRoleModal ref="adminRoleModalRef" :roles="roles" :roles-loading="roleLoading" @success="load" />
+      <AdminPasswordModal ref="adminPasswordModalRef" @success="load" />
+      <AdminDeleteModal ref="adminDeleteModalRef" @success="load" />
     </NCard>
   </NSpace>
 </template>

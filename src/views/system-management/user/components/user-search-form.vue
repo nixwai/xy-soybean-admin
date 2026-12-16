@@ -22,7 +22,6 @@ interface Emits {
 const props = defineProps<Props>();
 const emit = defineEmits<Emits>();
 
-/** 查询模型由用户查询 hook 统一维护，组件只负责输入与事件转发。 */
 const query = defineModel<UserQueryModel>('query', {
   required: true
 });

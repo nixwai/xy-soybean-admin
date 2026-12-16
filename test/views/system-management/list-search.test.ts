@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { stringify } from 'qs';
+import { fetchAdminList } from '@/service/api';
+import { usePaginatedList } from '@/hooks/common/paginated-list';
 
 const mocks = vi.hoisted(() => ({
   fetchAdminList: vi.fn(),
@@ -38,7 +40,7 @@ import {
   ADMIN_TYPE_OPTIONS,
   createDefaultAdminQuery
 } from '@/views/system-management/admin/config/constants';
-import { buildAdminListParams, useAdminQuery } from '@/views/system-management/admin/hooks/use-admin-query';
+import { toAdminFilters } from '@/views/system-management/admin/utils/admin-filters';
 import { createDefaultAuditQuery } from '@/views/system-management/audit/config/constants';
 import { useAuditOptions } from '@/views/system-management/audit/hooks/use-audit-options';
 import { buildAuditListParams, useAuditQuery } from '@/views/system-management/audit/hooks/use-audit-query';
@@ -59,14 +61,14 @@ import {
   ROLE_TYPE_OPTIONS,
   createDefaultRoleQuery
 } from '@/views/system-management/role/config/constants';
-import { buildRoleListParams } from '@/views/system-management/role/hooks/use-role-query';
+import { toRoleFilters } from '@/views/system-management/role/utils/role-filters';
 import { USER_STATUS_OPTIONS, createDefaultUserQuery } from '@/views/system-management/user/config/constants';
-import { buildUserListParams } from '@/views/system-management/user/hooks/use-user-query';
+import { toUserFilters } from '@/views/system-management/user/utils/user-filters';
 
 describe('后台列表搜索', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.fetchAdminList.mockResolvedValue({ data: { items: [], total: 0 }, error: null });
+    mocks.fetchAdminList.mockResolvedValue({ data: { items: [], total: 0, totalPages: 3 }, error: null });
     mocks.fetchAuditList.mockResolvedValue({ data: { items: [], nextCursor: null, hasMore: false }, error: null });
     mocks.fetchAuditOptions.mockResolvedValue({
       data: {
@@ -87,30 +89,28 @@ describe('后台列表搜索', () => {
 
   it('将列表表单值按接口契约直接传递，并保留有效筛选值', () => {
     expect(
-      buildAdminListParams(2, 10, {
+      toAdminFilters({
         id: 'admin-1',
         username: 'root',
         statusFilter: 'inactive',
         typeFilter: 'root'
       })
-    ).toEqual({ page: 2, pageSize: 10, id: 'admin-1', username: 'root', isActive: false, isRoot: true });
+    ).toEqual({ id: 'admin-1', username: 'root', isActive: false, isRoot: true });
     expect(
-      buildRoleListParams(1, 20, {
+      toRoleFilters({
         code: 'operator',
         name: '运营人员',
         statusFilter: null,
         typeFilter: null
       })
     ).toEqual({
-      page: 1,
-      pageSize: 20,
       code: 'operator',
       name: '运营人员',
       isActive: undefined,
       isSystem: undefined
     });
     expect(
-      buildUserListParams(1, 20, {
+      toUserFilters({
         id: '1',
         openId: 'wx-open',
         unionId: '',
@@ -118,8 +118,6 @@ describe('后台列表搜索', () => {
         statusFilter: 'active'
       })
     ).toEqual({
-      page: 1,
-      pageSize: 20,
       id: '1',
       openId: 'wx-open',
       unionId: '',
@@ -143,6 +141,18 @@ describe('后台列表搜索', () => {
       succeeded: false,
       createdFrom: undefined,
       createdTo: undefined
+    });
+  });
+
+  it('审计日期筛选覆盖本地全天，并保留两端的时间戳 0', () => {
+    const dayStart = new Date(0);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(0);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    expect(buildAuditListParams({ ...createDefaultAuditQuery(), createdRange: [0, 0] })).toMatchObject({
+      createdFrom: dayStart.toISOString(),
+      createdTo: dayEnd.toISOString()
     });
   });
 
@@ -214,14 +224,32 @@ describe('后台列表搜索', () => {
     });
   });
 
-  it('查询和重置分页列表都回到第一页并使用当前条件', async () => {
-    const query = useAdminQuery();
-    query.query.username = 'operator';
-    query.query.statusFilter = 'active';
+  it('表单包含接口未声明的字段时，必须提供参数转换函数', () => {
+    expectTypeOf(() => {
+      // @ts-expect-error statusFilter 与 typeFilter 不能作为管理员列表接口的参数直传。
+      return usePaginatedList(fetchAdminList, { createQuery: createDefaultAdminQuery });
+    }).toBeFunction();
+  });
 
+  it('分页和刷新不应用未提交的筛选，查询和重置都回到第一页', async () => {
+    const query = usePaginatedList(mocks.fetchAdminList, {
+      createQuery: createDefaultAdminQuery,
+      toFilters: toAdminFilters
+    });
+    query.query.value.username = 'operator';
+    query.query.value.statusFilter = 'active';
+    expect(mocks.fetchAdminList).not.toHaveBeenCalled();
+
+    const defaultFilters = { id: '', username: '', isActive: undefined, isRoot: undefined };
     await query.changePage(3);
+    expect(mocks.fetchAdminList).toHaveBeenLastCalledWith({ ...defaultFilters, page: 3, pageSize: 20 });
+    await query.load();
+    expect(mocks.fetchAdminList).toHaveBeenLastCalledWith({ ...defaultFilters, page: 3, pageSize: 20 });
+
+    await query.search();
+    expect(query.pagination.value.page).toBe(1);
     expect(mocks.fetchAdminList).toHaveBeenLastCalledWith({
-      page: 3,
+      page: 1,
       pageSize: 20,
       id: '',
       username: 'operator',
@@ -229,10 +257,10 @@ describe('后台列表搜索', () => {
       isRoot: undefined
     });
 
-    await query.search();
-    expect(query.page.value).toBe(1);
+    query.query.value.username = '未提交';
+    await query.changePage(2);
     expect(mocks.fetchAdminList).toHaveBeenLastCalledWith({
-      page: 1,
+      page: 2,
       pageSize: 20,
       id: '',
       username: 'operator',
@@ -241,20 +269,8 @@ describe('后台列表搜索', () => {
     });
 
     await query.reset();
-    expect(query.query).toMatchObject({
-      id: '',
-      username: '',
-      statusFilter: null,
-      typeFilter: null
-    });
-    expect(mocks.fetchAdminList).toHaveBeenLastCalledWith({
-      page: 1,
-      pageSize: 20,
-      id: '',
-      username: '',
-      isActive: undefined,
-      isRoot: undefined
-    });
+    expect(query.query.value).toEqual(createDefaultAdminQuery());
+    expect(mocks.fetchAdminList).toHaveBeenLastCalledWith({ ...defaultFilters, page: 1, pageSize: 20 });
   });
 
   it('非分页菜单搜索和重置不再次请求网络', async () => {
@@ -438,5 +454,30 @@ describe('后台列表搜索', () => {
       createdTo: undefined,
       cursor: undefined
     });
+  });
+
+  it('审计日志刷新只请求一次，沿用已提交筛选并保留加载深度', async () => {
+    const query = useAuditQuery();
+    const rows = (start: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({ id: String(start - index) }));
+    mocks.fetchAuditList
+      .mockResolvedValueOnce({ data: { items: rows(60, 20), nextCursor: '41', hasMore: true }, error: null })
+      .mockResolvedValueOnce({ data: { items: rows(40, 20), nextCursor: '21', hasMore: true }, error: null })
+      .mockResolvedValueOnce({ data: { items: rows(61, 40), nextCursor: '22', hasMore: true }, error: null });
+    query.query.actorAdminId = 'submitted';
+    await query.search();
+    await query.load();
+    query.query.actorAdminId = 'unsubmitted';
+
+    await query.refresh();
+
+    expect(mocks.fetchAuditList).toHaveBeenCalledTimes(3);
+    expect(mocks.fetchAuditList).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actorAdminId: 'submitted', limit: 40, cursor: undefined })
+    );
+    expect(query.items.value).toHaveLength(40);
+    expect(query.items.value[0]?.id).toBe('61');
+    expect(query.nextCursor.value).toBe('22');
+    expect(query.query.actorAdminId).toBe('unsubmitted');
   });
 });

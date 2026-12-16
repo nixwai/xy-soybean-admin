@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { createTextVNode, defineComponent } from 'vue';
-import { useDialog, useLoadingBar, useMessage, useNotification } from 'naive-ui';
+import { NModalProvider, useDialog, useLoadingBar, useMessage, useModal, useNotification } from 'naive-ui';
 
 defineOptions({
   name: 'AppProvider'
@@ -13,6 +13,7 @@ const ContextHolder = defineComponent({
       window.$loadingBar = useLoadingBar();
       window.$dialog = useDialog();
       window.$message = useMessage();
+      window.$modal = useModal();
       window.$notification = useNotification();
     }
 
@@ -28,8 +29,10 @@ const ContextHolder = defineComponent({
     <NDialogProvider>
       <NNotificationProvider>
         <NMessageProvider>
-          <ContextHolder />
-          <slot></slot>
+          <NModalProvider>
+            <ContextHolder />
+            <slot></slot>
+          </NModalProvider>
         </NMessageProvider>
       </NNotificationProvider>
     </NDialogProvider>

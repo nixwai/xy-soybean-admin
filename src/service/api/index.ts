@@ -1,4 +1,5 @@
 export * from './admin';
+export * from './article';
 export * from './asset';
 export * from './audit';
 export * from './auth';

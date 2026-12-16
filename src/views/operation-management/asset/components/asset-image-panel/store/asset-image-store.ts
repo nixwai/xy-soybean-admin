@@ -2,11 +2,22 @@ import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useAssetImageQuery } from '../hooks/use-asset-image-query';
 
-/** 素材图片面板共享已提交的搜索词、列表和选中的图片。 */
+/** 素材图片面板共享已提交的搜索词、列表查询状态和选中的图片。 */
 export const useAssetImageStore = defineStore('asset-image-store', () => {
   const keyword = ref('');
   const refreshKey = ref(0);
-  const { items, loading, page, pageSize, total, selectedId, select, load, clear: clearQuery } = useAssetImageQuery();
+  const {
+    items,
+    loading,
+    errorText,
+    page,
+    pageSize,
+    total,
+    selectedId,
+    select,
+    load,
+    clear: clearQuery
+  } = useAssetImageQuery();
   const selectedImage = computed(() => items.value.find(item => item.id === selectedId.value) ?? null);
 
   /** 请求列表从第一页重新加载，允许重复提交相同的搜索词。 */
@@ -40,6 +51,7 @@ export const useAssetImageStore = defineStore('asset-image-store', () => {
     refreshKey,
     items,
     loading,
+    errorText,
     page,
     pageSize,
     total,

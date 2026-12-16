@@ -24,6 +24,9 @@ declare module "@elegant-router/types" {
     "iframe-page": "/iframe-page/:url";
     "login": "/login/:module(pwd-login|code-login|register|reset-pwd)?";
     "operation-management": "/operation-management";
+    "operation-management_article": "/operation-management/article";
+    "operation-management_article-category": "/operation-management/article-category";
+    "operation-management_article-edit": "/operation-management/article-edit";
     "operation-management_asset": "/operation-management/asset";
     "system-management": "/system-management";
     "system-management_admin": "/system-management/admin";
@@ -93,6 +96,9 @@ declare module "@elegant-router/types" {
     | "iframe-page"
     | "login"
     | "home"
+    | "operation-management_article-category"
+    | "operation-management_article-edit"
+    | "operation-management_article"
     | "operation-management_asset"
     | "system-management_admin"
     | "system-management_audit"

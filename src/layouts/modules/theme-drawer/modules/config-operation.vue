@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, useTemplateRef } from 'vue';
 import Clipboard from 'clipboard';
 import { $t } from '@/locales';
 import { useThemeStore } from '@/store/modules/theme';
@@ -10,7 +10,7 @@ defineOptions({
 
 const themeStore = useThemeStore();
 
-const domRef = ref<HTMLElement | null>(null);
+const domRef = useTemplateRef<HTMLElement>('domRef');
 
 function initClipboard() {
   if (!domRef.value) return;

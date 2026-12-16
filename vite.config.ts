@@ -38,6 +38,10 @@ export default defineConfig(configEnv => {
       }
     },
     plugins: setupVitePlugins(viteEnv, buildTime),
+    // 预构建懒加载编辑页的依赖，避免首次进入时引用已过期的产物。
+    optimizeDeps: {
+      include: ['@ckeditor/ckeditor5-vue', 'ckeditor5', 'ckeditor5/translations/zh-cn.js', 'dompurify']
+    },
     define: {
       BUILD_TIME: JSON.stringify(buildTime)
     },

@@ -10,12 +10,15 @@ import { SetupStoreId } from '@/enum';
 import { useRouteStore } from '../route';
 import { useTabStore } from '../tab';
 import { useThemeStore } from '../theme';
+import { createPageReloadGuards } from './utils/reload-guards';
 
 export const useAppStore = defineStore(SetupStoreId.App, () => {
   const themeStore = useThemeStore();
   const routeStore = useRouteStore();
   const tabStore = useTabStore();
   const scope = effectScope();
+  const { register: registerPageReloadGuard, check: canReloadPage } = createPageReloadGuards();
+  let reloading = false;
   const breakpoints = useBreakpoints(breakpointsTailwind);
   const { bool: themeDrawerVisible, setTrue: openThemeDrawer, setFalse: closeThemeDrawer } = useBoolean();
   const { bool: reloadFlag, setBool: setReloadFlag } = useBoolean(true);
@@ -37,16 +40,20 @@ export const useAppStore = defineStore(SetupStoreId.App, () => {
    * @param duration Duration time
    */
   async function reloadPage(duration = 300) {
-    setReloadFlag(false);
-
-    const d = themeStore.page.animate ? duration : 40;
-
-    await new Promise(resolve => {
-      setTimeout(resolve, d);
-    });
-
-    setReloadFlag(true);
-    routeStore.resetRouteCache();
+    if (reloading) return;
+    reloading = true;
+    try {
+      if (!(await canReloadPage())) return;
+      setReloadFlag(false);
+      const d = themeStore.page.animate ? duration : 40;
+      await new Promise(resolve => {
+        setTimeout(resolve, d);
+      });
+      setReloadFlag(true);
+      routeStore.resetRouteCache();
+    } finally {
+      reloading = false;
+    }
   }
 
   const locale = ref<App.I18n.LangType>(localStg.get('lang') || 'zh-CN');
@@ -146,6 +153,7 @@ export const useAppStore = defineStore(SetupStoreId.App, () => {
     isMobile,
     reloadFlag,
     reloadPage,
+    registerPageReloadGuard,
     fullContent,
     locale,
     localeOptions,

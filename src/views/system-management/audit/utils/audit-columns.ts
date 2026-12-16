@@ -1,7 +1,7 @@
 import { h } from 'vue';
 import { NTag, NTooltip } from 'naive-ui';
 import type { DataTableColumns } from 'naive-ui';
-import { formatDateTime } from '../../utils/datetime';
+import { formatDateTime } from '@/utils/datetime';
 import { formatAuditDetails } from './audit-labels';
 
 /** 构建审计日志表格列。 */

@@ -6,9 +6,6 @@ import type {
   RoleTypeFilter
 } from '../typings';
 
-/** 角色列表的默认分页大小。 */
-export const ROLE_PAGE_SIZE = 20;
-
 /** 角色列表状态筛选选项。 */
 export const ROLE_STATUS_OPTIONS: Array<{ label: string; value: RoleStatusFilter }> = [
   { label: '已启用', value: 'active' },

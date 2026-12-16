@@ -1,4 +1,5 @@
-import { ref } from 'vue';
+import { h, nextTick, onBeforeUnmount, onDeactivated, ref } from 'vue';
+import { NAlert, NButton, NCard, NSpace } from 'naive-ui';
 import { fetchAssetFolderSoftDelete } from '@/service/api';
 import type { AssetTreeOption } from '@/views/operation-management/asset/typings';
 
@@ -7,36 +8,84 @@ interface AssetFolderDeleteOptions {
   onSuccess: () => void | Promise<void>;
 }
 
-/** 删除素材文件夹，确认弹窗状态和目标节点由本 hook 自治。 */
-export function useAssetFolderDelete(options: AssetFolderDeleteOptions) {
-  const showModal = ref(false);
+/** 确认删除素材文件夹，失败时保留弹窗以供重试。 */
+export function useAssetFolderDelete({ onSuccess }: AssetFolderDeleteOptions) {
+  let dismiss: (() => void) | undefined;
   const submitting = ref(false);
-  const target = ref<AssetTreeOption | null>(null);
 
-  /** 打开删除确认，仅文件夹节点可删除。 */
-  function open(row: AssetTreeOption | null) {
-    if (!row || row.nodeType !== 'folder') return;
-    target.value = row;
-    showModal.value = true;
+  function open(row: AssetTreeOption) {
+    if (dismiss || !window.$modal) return;
+    const { key, label } = row;
+
+    let dismissed = false;
+    const modal = window.$modal.create({
+      maskClosable: false,
+      render: () =>
+        h(
+          NCard,
+          {
+            title: '删除文件夹',
+            class: 'w-440px',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-label': '删除文件夹',
+            closable: true,
+            onClose: closeDialog
+          },
+          {
+            default: () =>
+              h(
+                NAlert,
+                { type: 'warning', bordered: false },
+                () => `确定删除“${label ?? ''}”吗？目录下的直属图片也会一并删除，子文件夹需先删除。`
+              ),
+            footer: () =>
+              h(NSpace, { justify: 'end' }, () => [
+                h(NButton, { onClick: closeDialog }, () => '取消'),
+                h(
+                  NButton,
+                  { type: 'error', loading: submitting.value, onClick: () => !dismissed && submit(key, closeDialog) },
+                  () => '删除'
+                )
+              ])
+          }
+        ),
+      onUpdateShow(visible) {
+        if (!visible) dismissed = true;
+      },
+      onBeforeLeave() {
+        dismissed = true;
+      },
+      onAfterLeave() {
+        dismiss = undefined;
+      }
+    });
+    dismiss = closeDialog;
+
+    function closeDialog() {
+      if (dismissed) return;
+      dismissed = true;
+      void nextTick(modal.destroy);
+    }
   }
 
-  /** 提交软删除，成功后关闭弹窗并刷新。 */
-  async function submit() {
-    const node = target.value;
-    if (!node || submitting.value) return;
+  async function submit(id: string, close: () => void) {
+    if (submitting.value) return;
 
     submitting.value = true;
     try {
-      const { error } = await fetchAssetFolderSoftDelete({ id: node.key });
+      const { error } = await fetchAssetFolderSoftDelete({ id });
       if (error) return;
 
       window.$message?.success('文件夹已删除');
-      showModal.value = false;
-      await options.onSuccess();
+      close();
+      await onSuccess();
     } finally {
       submitting.value = false;
     }
   }
 
-  return { showModal, submitting, target, open, submit };
+  onDeactivated(() => dismiss?.());
+  onBeforeUnmount(() => dismiss?.());
+  return { open };
 }

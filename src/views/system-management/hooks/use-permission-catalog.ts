@@ -1,38 +1,32 @@
-import { computed, ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import { fetchPermissionAssignableList, fetchPermissionList } from '@/service/api';
 
-/** 分组权限目录数据源，供角色授权、权限管理和菜单权限编码选择复用。 */
-export function usePermissionCatalog() {
+/** 加载完整或可分配权限目录；null 表示还没有成功获取目录。 */
+export function usePermissionCatalog(scope: 'all' | 'assignable' = 'all') {
+  const fetchCatalog = scope === 'assignable' ? fetchPermissionAssignableList : fetchPermissionList;
   const permissionLoading = ref(false);
-  const permissionGroups = ref<ApiManagement.PermissionGroup[]>([]);
-  const permissionTotal = ref(0);
+  const permissionGroups = shallowRef<ApiManagement.PermissionGroup[] | null>(null);
+  const permissionErrorText = ref<string | null>(null);
+  let requestId = 0;
 
-  /** 拉取分组权限目录，assignable 为真时只返回可绑定给普通角色的权限。 */
-  async function loadPermissionCatalog(assignable = false) {
+  async function loadPermissionCatalog() {
+    const current = ++requestId;
     permissionLoading.value = true;
+    permissionErrorText.value = null;
     try {
-      const { data, error } = await (assignable ? fetchPermissionAssignableList() : fetchPermissionList());
-      if (!error && data) {
-        permissionGroups.value = data.groups;
-        permissionTotal.value = data.total;
+      const { data, error } = await fetchCatalog();
+      if (current !== requestId) return;
+      if (error || !Array.isArray(data?.groups)) {
+        permissionErrorText.value = '未能加载权限目录，请刷新重试。';
+        return;
       }
+      permissionGroups.value = data.groups;
+    } catch {
+      if (current === requestId) permissionErrorText.value = '未能加载权限目录，请刷新重试。';
     } finally {
-      permissionLoading.value = false;
+      if (current === requestId) permissionLoading.value = false;
     }
   }
 
-  /** 铺平后的权限记录列表。 */
-  const permissions = computed(() => permissionGroups.value.flatMap(group => group.permissions));
-
-  /** 权限编码到权限记录的映射。 */
-  const permissionByCode = computed(() => new Map(permissions.value.map(item => [item.code, item])));
-
-  return {
-    permissionLoading,
-    permissionGroups,
-    permissionTotal,
-    permissions,
-    permissionByCode,
-    loadPermissionCatalog
-  };
+  return { permissionLoading, permissionGroups, permissionErrorText, loadPermissionCatalog };
 }
