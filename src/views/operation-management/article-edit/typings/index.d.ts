@@ -18,10 +18,8 @@ export interface ArticleEditorImageActions {
   reportError: (message: string) => void;
 }
 
-/** 当前草稿的发布确认及结果状态。 */
+/** 当前草稿的发布阶段和请求状态。 */
 export interface ArticlePublishState {
   stage: 'idle' | 'conflict' | 'uncertain' | 'published';
   busy: boolean;
-  message: string | null;
-  onlineVersion: Api.Article.ArticleSummary | null;
 }

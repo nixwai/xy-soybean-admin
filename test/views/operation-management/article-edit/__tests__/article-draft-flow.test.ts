@@ -169,6 +169,7 @@ describe('文章草稿保存和发布', () => {
     store.setSaving(false);
 
     const url = 'https://test.local/images/article/new.jpg';
+    expect(store.isStoredImage(url)).toBe(false);
     store.setForm({ bodyHtml: `<p>正文</p><img src="${url}">` });
     const unregisteredBody = store.body;
     expect(unregisteredBody).not.toBe(initialBody);
@@ -177,6 +178,7 @@ describe('文章草稿保存和发布', () => {
     expect(store.publishIssue).toBe(store.draftIssue);
 
     store.rememberImage(url, store.session);
+    expect(store.isStoredImage(url)).toBe(true);
     expect(store.body).not.toBe(unregisteredBody);
     expect(store.body.html).toContain(url);
     expect(store.draftIssue).toBeNull();
@@ -204,6 +206,7 @@ describe('文章草稿保存和发布', () => {
     store.setForm({ title: '第一次' });
     const first = save('manual');
     store.setForm({ title: '更新的标题', summary: '更新的摘要' });
+    store.selectCategory('category-2', '新的分类');
     const second = save('manual');
     expect(api.fetchArticleDraftSave).toHaveBeenCalledExactlyOnceWith({
       id: initial.id,
@@ -219,17 +222,56 @@ describe('文章草稿保存和发布', () => {
     response.resolve(ok({ ...initial, title: '第一次', revision: 8 }));
     expect(await first).toBe(true);
     expect(store.isDirty).toBe(true);
+    expect(store.categoryName).toBe('新的分类');
     expect(api.fetchArticleDraftSave).toHaveBeenLastCalledWith(
       expect.objectContaining({
         revision: 8,
         title: '更新的标题',
-        summary: '更新的摘要'
+        summary: '更新的摘要',
+        categoryId: 'category-2'
       })
     );
-    next.resolve(ok({ ...initial, revision: 9, updatedAt: '2026-12-02T08:00:00.000Z' }));
+    next.resolve(
+      ok({
+        ...initial,
+        revision: 9,
+        categoryId: 'category-2',
+        categoryName: '新分类',
+        updatedAt: '2026-12-02T08:00:00.000Z'
+      })
+    );
     expect(await second).toBe(true);
     expect(store.isDirty).toBe(false);
-    expect(store.lastSavedAt).toBe('2026-12-02T08:00:00.000Z');
+    expect(store.categoryName).toBe('新分类');
+    expect(store.draft?.updatedAt).toBe('2026-12-02T08:00:00.000Z');
+  });
+
+  it('打开新草稿后清理旧流程状态，旧上传不能登记图片或结束新上传', () => {
+    const { store } = setup();
+    const oldUrl = 'https://test.local/images/article/previous.jpg';
+    const newUrl = 'https://test.local/images/article/current.jpg';
+    const previousSession = store.session;
+    const finishPrevious = store.beginUpload();
+    store.rememberImage(oldUrl, previousSession);
+    store.setSaving(true);
+    store.markConflict();
+    store.setPublishState({ stage: 'conflict', busy: true });
+
+    store.openDraft({ ...initial, id: 'draft-2', bodyHtml: `<p>新草稿</p><img src="${newUrl}">` });
+    expect(store.session).not.toBe(previousSession);
+    expect(store.isDirty).toBe(false);
+    expect(store.isDraftReloadBlocked).toBe(false);
+    expect(store.saveIssue).toBeNull();
+    expect(store.publishStage).toBe('idle');
+    expect(store.isStoredImage(newUrl)).toBe(true);
+
+    const finishCurrent = store.beginUpload();
+    store.rememberImage(oldUrl, previousSession);
+    finishPrevious();
+    expect(store.isStoredImage(oldUrl)).toBe(false);
+    expect(store.hasPendingUpload).toBe(true);
+    finishCurrent();
+    expect(store.hasPendingUpload).toBe(false);
   });
 
   it('仅有会被归一化的改动时，同修订号也确认本次保存并保留保存时间', async () => {
@@ -240,7 +282,7 @@ describe('文章草稿保存和发布', () => {
 
     expect(await save('manual')).toBe(true);
     expect(store.draft?.revision).toBe(initial.revision);
-    expect(store.lastSavedAt).toBe(initial.updatedAt);
+    expect(store.draft?.updatedAt).toBe(initial.updatedAt);
     expect(store.form.title).toBe(localTitle);
     expect(store.isDirty).toBe(false);
     expect(store.saveIssue).toBeNull();
@@ -588,6 +630,18 @@ describe('文章草稿保存和发布', () => {
     expect(store.form.title).toBe('另一个草稿');
   });
 
+  it('发布冲突上下文由发布 hook 持有，store 只保留跨流程发布状态', () => {
+    const { store, publisher } = setup();
+    expect(store).not.toHaveProperty('publishMessage');
+    expect(store).not.toHaveProperty('onlineVersion');
+    expect(store).toHaveProperty('publishStage');
+    expect(store).toHaveProperty('isPublishing');
+    expect(publisher).not.toHaveProperty('stage');
+    expect(publisher).not.toHaveProperty('busy');
+    expect(publisher).toHaveProperty('message');
+    expect(publisher).toHaveProperty('onlineVersion');
+  });
+
   it('发布等待全量保存并锁定编辑，阻止二次提交，使用新修订和 baseVersionId', async () => {
     const { store, publisher, onPublished } = setup();
     store.setForm({ title: '准备发布' });
@@ -611,7 +665,7 @@ describe('文章草稿保存和发布', () => {
   });
 
   it('每次 40901 拉取线上版本并要求确认其确切 id，重复冲突不静默覆盖', async () => {
-    const { publisher } = setup();
+    const { store, publisher } = setup();
     api.fetchArticlePublish
       .mockResolvedValueOnce(failure(40901))
       .mockResolvedValueOnce(failure(40901))
@@ -619,7 +673,8 @@ describe('文章草稿保存和发布', () => {
     api.fetchArticleDetail.mockResolvedValueOnce(online('online-2', 2)).mockResolvedValueOnce(online('online-3', 3));
     expect(await publisher.publish()).toBe(false);
     expect(api.fetchArticleDetail).toHaveBeenCalledWith({ id: 'article-1' });
-    expect(publisher.stage.value).toBe('conflict');
+    expect(store.publishStage).toBe('conflict');
+    expect(publisher.message.value).toContain('线上已有较新的版本');
     expect(publisher.onlineVersion.value?.currentVersionId).toBe('online-2');
     expect(await publisher.confirmOverwrite('wrong')).toBe(false);
     expect(await publisher.confirmOverwrite('online-2')).toBe(false);
@@ -664,7 +719,7 @@ describe('文章草稿保存和发布', () => {
       .mockResolvedValueOnce({ data: null, error: new Error('连接中断') })
       .mockResolvedValueOnce(published);
     expect(await publisher.publish()).toBe(false);
-    expect(publisher.stage.value).toBe('uncertain');
+    expect(store.publishStage).toBe('uncertain');
     expect(store.isFormLocked).toBe(true);
     expect(await save('auto')).toBe(false);
     expect(await publisher.publish()).toBe(false);
@@ -680,7 +735,7 @@ describe('文章草稿保存和发布', () => {
       .mockResolvedValueOnce(published);
     expect(await publisher.publish()).toBe(false);
     expect(await publisher.retry()).toBe(false);
-    expect(publisher.stage.value).toBe('uncertain');
+    expect(store.publishStage).toBe('uncertain');
     expect(store.isFormLocked).toBe(true);
     expect(await save('manual')).toBe(false);
     expect(await publisher.retry()).toBe(true);
@@ -719,7 +774,7 @@ describe('文章草稿保存和发布', () => {
   });
 
   it('发布操作已作废时，晚到的成功不能改写状态或触发导航', async () => {
-    const { publisher, onPublished } = setup();
+    const { store, publisher, onPublished } = setup();
     const response = deferred<typeof published>();
     api.fetchArticlePublish.mockReturnValueOnce(response.promise);
     const publishing = publisher.publish();
@@ -727,7 +782,7 @@ describe('文章草稿保存和发布', () => {
     publisher.reset();
     response.resolve(published);
     expect(await publishing).toBe(false);
-    expect(publisher.stage.value).toBe('idle');
+    expect(store.publishStage).toBe('idle');
     expect(onPublished).not.toHaveBeenCalled();
   });
 
@@ -778,19 +833,18 @@ describe('文章草稿保存和发布', () => {
     expect(api.fetchArticleDraftSave).toHaveBeenCalledOnce();
   });
 
-  it('封面展示隐藏非法地址，不改动需要校验的原始字段', () => {
-    const { store } = setup();
-    expect(store.displayCoverUrl).toBe(initial.coverUrl);
-
+  it('非法封面地址阻止保存，不清除表单原值', async () => {
+    const { store, save } = setup();
     const invalidUrl = 'https://test.local/images/article/test.jpg?unexpected=1';
     store.setForm({ coverUrl: invalidUrl });
-    expect(store.displayCoverUrl).toBeNull();
+
+    expect(await save('manual')).toBe(false);
+    expect(api.fetchArticleDraftSave).not.toHaveBeenCalled();
     expect(store.form.coverUrl).toBe(invalidUrl);
   });
 
-  it('Pinia 保有可追踪状态，表单只包含可编辑字段且可空字段保持 null', () => {
+  it('表单只包含可编辑字段且可空字段保持 null', () => {
     const { store } = setup();
-    expect(store.$state).toHaveProperty('state');
     expect(store.form).not.toHaveProperty('categoryName');
     expect(store.categoryName).toBe(initial.categoryName);
     store.selectCategory(null, null);

@@ -25,7 +25,7 @@ export function useArticleEditor() {
       rememberImage: url => {
         if (isCurrent()) store.rememberImage(url, session);
       },
-      isStoredImage: url => isCurrent() && store.uploadedImages.has(url),
+      isStoredImage: url => isCurrent() && store.isStoredImage(url),
       reportError: message => {
         if (isCurrent()) errorText.value = message;
       }

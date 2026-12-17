@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { NTag, NText } from 'naive-ui';
 import { useArticleDraftStore } from '../store/article-draft-store';
 
-const props = defineProps<{ working: boolean; autosavePaused: boolean }>();
+const props = defineProps<{ autosavePaused: boolean }>();
 const store = useArticleDraftStore();
 const formatter = new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric',
@@ -14,13 +14,14 @@ const formatter = new Intl.DateTimeFormat('zh-CN', {
   hourCycle: 'h23'
 });
 const lastSave = computed(() => {
-  if (!store.lastSavedAt) return null;
-  const date = new Date(store.lastSavedAt);
+  const updatedAt = store.draft?.updatedAt;
+  if (!updatedAt) return null;
+  const date = new Date(updatedAt);
   return Number.isNaN(date.getTime()) ? null : formatter.format(date);
 });
 /** 优先展示正在执行的操作，其次提示需要处理的保存状态。 */
 const state = computed(() => {
-  if (props.working) return { label: '发布处理中', type: 'info' as const };
+  if (store.isPublishing) return { label: '发布处理中', type: 'info' as const };
   if (store.isSaving) return { label: '保存中…', type: 'info' as const };
   if (store.saveIssue) return { label: store.hasDraftConflict ? '草稿修订冲突' : '保存失败', type: 'error' as const };
   if (store.hasPendingUpload) return { label: '图片上传中', type: 'info' as const };

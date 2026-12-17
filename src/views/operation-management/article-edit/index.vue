@@ -48,7 +48,7 @@ const publisher = useArticlePublish({
   save,
   onPublished: () => returnToList()
 });
-const { stage, busy: publishing, message: publishMessage, onlineVersion } = publisher;
+const { message: publishMessage, onlineVersion } = publisher;
 
 const canSaveDraft = computed(() => canSave('manual'));
 
@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
       <ArticleEditorHeader ref="editorHeader" class="article-editor-header sticky z-10 mb-16px">
         <template #title>编辑文章</template>
         <template #status>
-          <ArticleStatus v-if="store.draft" :working="publishing" :autosave-paused="autosavePaused" />
+          <ArticleStatus v-if="store.draft" :autosave-paused="autosavePaused" />
         </template>
         <template #actions>
           <NButton :disabled="leaving || store.isPublishBlocked" @click="returnToList">返回文章列表</NButton>
@@ -120,11 +120,11 @@ onBeforeUnmount(() => {
             保存草稿
           </NButton>
           <NButton
-            v-show="store.draft && stage === 'idle'"
+            v-show="store.draft && store.publishStage === 'idle'"
             v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
             type="primary"
             :disabled="!canPublish || !canSaveDraft || leaving"
-            :loading="publishing"
+            :loading="store.isPublishing"
             @click="openPublishConfirmation"
           >
             发布文章
@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
             @reload="handleReload"
           />
           <NAlert v-if="store.draftIssue && !store.hasPendingUpload" type="warning">{{ store.draftIssue }}</NAlert>
-          <NAlert v-if="stage === 'uncertain'" type="warning" title="发布结果尚未确认">
+          <NAlert v-if="store.publishStage === 'uncertain'" type="warning" title="发布结果尚未确认">
             {{ publishMessage }}
             <NButton
               v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
@@ -162,15 +162,15 @@ onBeforeUnmount(() => {
               size="small"
               secondary
               type="warning"
-              :loading="publishing"
+              :loading="store.isPublishing"
               :disabled="!canPublish || leaving"
               @click="publisher.retry()"
             >
               重试同一次发布
             </NButton>
           </NAlert>
-          <NAlert v-else-if="stage === 'idle' && publishMessage" type="error">{{ publishMessage }}</NAlert>
-          <NAlert v-else-if="stage === 'published'" type="success">文章已发布，可以返回文章列表。</NAlert>
+          <NAlert v-else-if="store.publishStage === 'idle' && publishMessage" type="error">{{ publishMessage }}</NAlert>
+          <NAlert v-else-if="store.publishStage === 'published'" type="success">文章已发布，可以返回文章列表。</NAlert>
         </div>
         <div :key="store.session" class="grid grid-cols-[minmax(0,1fr)_minmax(300px,34%)] items-start gap-24px">
           <section class="min-w-0 grid grid-cols-[minmax(0,1fr)] gap-12px" aria-label="编辑内容">
@@ -183,8 +183,8 @@ onBeforeUnmount(() => {
       </template>
 
       <ArticlePublishConflictDialog
-        :show="stage === 'conflict'"
-        :busy="publishing"
+        :show="store.publishStage === 'conflict'"
+        :busy="store.isPublishing"
         :message="publishMessage"
         :version="onlineVersion"
         @confirm="publisher.confirmOverwrite"

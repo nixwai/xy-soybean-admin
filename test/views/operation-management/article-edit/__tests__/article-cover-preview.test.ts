@@ -94,3 +94,20 @@ it('更换封面后只预览新图片，移除后不再显示入口', async () =
     dispose();
   }
 });
+
+it('非法封面不显示预览，也不清除需要校验的原值', async () => {
+  const { root, store, trigger, dispose } = mountCover();
+  try {
+    const invalidUrl = `${coverUrl}?unexpected=1`;
+    store.setForm({ coverUrl: invalidUrl });
+    await nextTick();
+
+    expect(root.querySelector('.cover-thumb img')).toBeNull();
+    expect(trigger()).toBeNull();
+    expect(root.textContent).toContain('暂无封面');
+    expect(store.form.coverUrl).toBe(invalidUrl);
+    expect(store.draftIssue).toBe('请重新上传有效的封面图片');
+  } finally {
+    dispose();
+  }
+});

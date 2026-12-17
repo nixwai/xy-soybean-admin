@@ -146,6 +146,21 @@ describe('文章编辑页头', () => {
     expect(root.textContent).not.toContain('未能返回文章列表，请重试。');
   });
 
+  it('状态区随已确认的保存时间更新，非法时间不展示', async () => {
+    const { status, store } = mountEditor(ARTICLE_EDIT_PERMISSIONS);
+    await vi.waitFor(() => expect(status()?.textContent).toContain('上次保存：'));
+    const sent = store.snapshot()!;
+    const updatedAt = new Date(2026, 11, 1, 8, 9, 10).toISOString();
+
+    store.markSaved(sent, { ...draft, revision: 2, updatedAt });
+    await nextTick();
+    expect(status()?.textContent).toContain('08:09:10');
+
+    store.openDraft({ ...draft, updatedAt: 'invalid' });
+    await nextTick();
+    expect(status()?.textContent).not.toContain('上次保存：');
+  });
+
   it('具备全部权限时仍按业务状态显隐发布按钮', async () => {
     const { visibleActions, store } = mountEditor(ARTICLE_PUBLISH_PERMISSIONS);
     await vi.waitFor(() => expect(visibleActions()).toContain('发布文章'));

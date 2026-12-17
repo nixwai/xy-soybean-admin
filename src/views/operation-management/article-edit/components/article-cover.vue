@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { NImage, NText } from 'naive-ui';
 import type { ImageInst } from 'naive-ui';
 import { COVER_IMAGE_UPLOAD_TYPES, IMAGE_UPLOAD_MAX_MIB } from '@/constants/image-upload';
+import { isArticleImageUrl } from '@/views/operation-management/utils/article-image-url';
 import { useArticleDraftStore } from '../store/article-draft-store';
 import { useArticleCoverUpload } from '../hooks/use-article-cover-upload';
 
 const props = defineProps<{ disabled: boolean }>();
 const store = useArticleDraftStore();
+const displayCoverUrl = computed(() => {
+  const { coverUrl } = store.form;
+  return isArticleImageUrl(coverUrl) ? coverUrl : null;
+});
 const coverImageRef = useTemplateRef<ImageInst>('coverImageRef');
 const coverFileInputRef = useTemplateRef<HTMLInputElement>('coverFileInputRef');
 const dragging = ref(false);
@@ -31,12 +36,12 @@ function handleDrop(event: DragEvent) {
     <template #header-extra><NText depth="3" class="text-12px">建议比例 16:9</NText></template>
     <div class="cover-layout">
       <div class="cover-thumb">
-        <template v-if="store.displayCoverUrl">
+        <template v-if="displayCoverUrl">
           <NImage
-            :key="store.displayCoverUrl"
+            :key="displayCoverUrl"
             ref="coverImageRef"
             class="cover-image"
-            :src="store.displayCoverUrl"
+            :src="displayCoverUrl"
             width="100%"
             height="100%"
             object-fit="cover"
@@ -86,7 +91,7 @@ function handleDrop(event: DragEvent) {
         支持 {{ COVER_IMAGE_UPLOAD_TYPES.label }}，单张不超过 {{ IMAGE_UPLOAD_MAX_MIB }} MiB
       </NText>
       <NButton
-        v-if="store.displayCoverUrl"
+        v-if="displayCoverUrl"
         text
         size="tiny"
         type="error"
