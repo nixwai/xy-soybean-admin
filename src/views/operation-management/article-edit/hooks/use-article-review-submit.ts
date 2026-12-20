@@ -2,6 +2,7 @@ import { computed, getCurrentScope, onScopeDispose, ref } from 'vue';
 import { fetchArticleDetail, fetchArticleDraftReset, fetchArticleReviewSubmit } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import type { ArticleSaveSource } from '@/views/operation-management/article-edit/typings';
+import { useArticleReviewStateStore } from '@/views/operation-management/store/article-review-state-store';
 import { ARTICLE_EDIT_PERMISSIONS } from '../config/article-permissions';
 import { isArticleDraft } from '../utils/article-draft';
 import { getArticleRequestError } from '../utils/article-error';
@@ -35,6 +36,7 @@ export function useArticleReviewSubmit({ save, onSubmitted }: SubmitOptions) {
   const { hasAuth } = useAuth();
   const canSubmit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
   const store = useArticleDraftStore();
+  const reviewState = useArticleReviewStateStore();
   const message = ref<string | null>(null);
   /** 尚未确认完成的提交请求；重试沿用这里的草稿修订号。 */
   let pending: Api.Article.SubmitReviewRequest | null = null;
@@ -55,6 +57,7 @@ export function useArticleReviewSubmit({ save, onSubmitted }: SubmitOptions) {
       if (store.session !== session || current !== generation) return false;
       if (!error && isSubmitResponse(data)) {
         pending = null;
+        reviewState.setPendingReview(data.articleId, data.status === 'pending');
         store.setSubmitState({ stage: 'submitted' });
         message.value = null;
         window.$message?.success(data.status === 'pending' ? '文章已提交审核' : '该版本已完成审核，请查看列表');

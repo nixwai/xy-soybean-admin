@@ -4,9 +4,9 @@ import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } fr
 import type { DataTableColumns } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { formatDateTime } from '@/utils/datetime';
-import { fetchArticleVersionList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { useArticleReviewStateStore } from '@/views/operation-management/store/article-review-state-store';
 
 const article = shallowRef<Api.Article.ArticleSummary | null>(null);
 const props = defineProps<{ entryPending: boolean }>();
@@ -20,7 +20,8 @@ const { hasAuth } = useAuth();
 /** 从历史版本编辑仍需文章编辑权限。 */
 const canEdit = hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
 
-const { items, loading, errorText, pagination, load, clear, reset } = usePaginatedList(fetchArticleVersionList, {
+const reviewState = useArticleReviewStateStore();
+const { items, loading, errorText, pagination, load, clear, reset } = usePaginatedList(reviewState.loadVersions, {
   createQuery: () => (article.value ? { articleId: article.value.id } : null)
 });
 
@@ -82,6 +83,7 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
   ];
 
   if (!canEdit) return versionColumns;
+  const editBlockReason = errorText.value ?? (article.value ? reviewState.editBlockReason(article.value.id) : null);
   return [
     ...versionColumns,
     {
@@ -95,7 +97,8 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
             size: 'small',
             type: 'primary',
             secondary: true,
-            disabled: props.entryPending,
+            disabled: props.entryPending || loading.value || Boolean(editBlockReason),
+            title: editBlockReason ?? undefined,
             onClick: () => emit('editVersion', row.articleId, row.id)
           },
           () => '从此版本编辑'
