@@ -89,6 +89,10 @@ function version(number: number, status: Api.Article.VersionStatus = 'published'
   };
 }
 
+function conflict(code: number) {
+  return { data: null, error: { response: { status: 200, data: { code, message: '审核状态已变化' } } } };
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   latestStatus = 'published';
@@ -131,7 +135,7 @@ beforeEach(() => {
 });
 afterEach(() => dispose?.());
 
-function mountWorkspace() {
+function mountWorkspace(onSuccess: () => unknown = vi.fn()) {
   const root = document.createElement('div');
   document.body.append(root);
   let submitter!: ReturnType<typeof useArticleReviewSubmit>;
@@ -155,7 +159,7 @@ function mountWorkspace() {
         updatedAt: timestamp
       });
       submitter = useArticleReviewSubmit({ save: async () => true, onSubmitted: vi.fn() });
-      reviewer = useArticleReviewActions(vi.fn());
+      reviewer = useArticleReviewActions(onSuccess);
       return () => h(ArticlePage);
     }
   }).use(createPinia());
@@ -239,6 +243,76 @@ it.each(['published', 'rejected'] as const)('审核为 %s 后列表和全部历�
   expect(buttons(document.body, '从此版本编辑').every(button => !button.disabled)).toBe(true);
   buttons(document.body, '从此版本编辑')[1].click();
   expect(entry.open).toHaveBeenCalledWith(article.id, 'v2');
+});
+
+it.each([
+  ['publish', 'published', 40901],
+  ['publish', 'published', 40904],
+  ['reject', 'rejected', 40901],
+  ['reject', 'rejected', 40904]
+] as const)(
+  '审核%s发生并发冲突后同步文章状态并恢复所有编辑入口（最终状态 %s，错误码 %s）',
+  async (action, status, code) => {
+    const onSuccess = vi.fn(() => api.fetchArticleList());
+    const { root, submitter, reviewer } = mountWorkspace(onSuccess);
+    await waitForArticles(root);
+    await openHistory(root);
+    expect(await submitter.submit()).toBe(true);
+    await nextTick();
+    expectBlocked(articleEditButtons(root));
+    expectBlocked(buttons(document.body, '从此版本编辑'));
+
+    latestStatus = status;
+    const reviewRequest = action === 'publish' ? api.fetchArticleReviewPublish : api.fetchArticleReviewReject;
+    reviewRequest.mockResolvedValueOnce(conflict(code));
+    if (action === 'publish') await reviewer.publish(review);
+    else await reviewer.reject(review, '需要调整');
+
+    const stateRefreshCall = api.fetchArticleVersionList.mock.calls.findLast(
+      ([query]) => query.articleId === article.id && query.page === 1 && query.pageSize === 1
+    );
+    expect(stateRefreshCall).toEqual([{ articleId: article.id, page: 1, pageSize: 1 }]);
+    expect(stateRefreshCall).toBeDefined();
+    const stateRefreshOrder = api.fetchArticleVersionList.mock.invocationCallOrder.at(-1)!;
+    const listRefreshOrder = api.fetchArticleList.mock.invocationCallOrder.at(-1)!;
+    expect(stateRefreshOrder).toBeLessThan(listRefreshOrder);
+    expect(articleEditButtons(root).every(button => !button.disabled)).toBe(true);
+    expect(buttons(document.body, '从此版本编辑').every(button => !button.disabled)).toBe(true);
+    buttons(document.body, '从此版本编辑')[1].click();
+    expect(entry.open).toHaveBeenCalledWith(article.id, 'v2');
+    const pageTwo = [...document.querySelectorAll<HTMLElement>('.n-drawer .n-pagination-item')].find(
+      node => node.textContent === '2'
+    );
+    expect(pageTwo).toBeDefined();
+    pageTwo!.click();
+    await vi.waitFor(() => expect(document.querySelector('.n-drawer tbody')?.textContent).toContain('历史版本 1'));
+    expect(buttons(document.body, '从此版本编辑').every(button => !button.disabled)).toBe(true);
+  }
+);
+
+it('并发冲突后的文章状态查询失败时安全禁用编辑，重试成功后恢复', async () => {
+  const { root, submitter, reviewer } = mountWorkspace();
+  await waitForArticles(root);
+  await openHistory(root);
+  expect(await submitter.submit()).toBe(true);
+  await nextTick();
+
+  api.fetchArticleVersionList.mockRejectedValueOnce(new Error('网络不可用'));
+  api.fetchArticleReviewPublish.mockResolvedValueOnce(conflict(40901));
+  await reviewer.publish(review);
+
+  expect(articleEditButtons(root).every(button => button.disabled)).toBe(true);
+  expect(articleEditButtons(root).every(button => button.title.includes('未能确认'))).toBe(true);
+  expect(buttons(document.body, '从此版本编辑').every(button => button.disabled)).toBe(true);
+  expect(buttons(document.body, '从此版本编辑').every(button => button.title?.includes('未能确认'))).toBe(true);
+
+  api.fetchArticleVersionList.mockImplementation(async (query: Api.Article.VersionListQuery) => ({
+    data: { items: [{ ...version(3), articleId: query.articleId }], total: 1, totalPages: 1 },
+    error: null
+  }));
+  root.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await waitForArticles(root);
+  expect(buttons(document.body, '从此版本编辑').every(button => !button.disabled)).toBe(true);
 });
 
 it('首次加载已有 pending 时列表与历史入口都禁用', async () => {

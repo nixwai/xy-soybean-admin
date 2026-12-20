@@ -3,7 +3,7 @@ import { fetchArticleReviewPublish, fetchArticleReviewReject } from '@/service/a
 import { getArticleRequestError } from '@/views/operation-management/article-edit/utils/article-error';
 import { useArticleReviewStateStore } from '@/views/operation-management/store/article-review-state-store';
 
-/** 处理待审核文章发布与驳回，并在状态冲突时刷新列表。 */
+/** 处理待审核文章发布与驳回，并在状态冲突时同步文章级审核状态。 */
 export function useArticleReviewActions(onSuccess: () => unknown) {
   const actingId = ref<string | null>(null);
   const reviewState = useArticleReviewStateStore();
@@ -24,7 +24,10 @@ export function useArticleReviewActions(onSuccess: () => unknown) {
       if (!active) return;
       if (error) {
         const { code } = getArticleRequestError(error);
-        if (code === 40901 || code === 40904) await onSuccess();
+        if (code === 40901 || code === 40904) {
+          await reviewState.refresh(item.articleId);
+          if (active) await onSuccess();
+        }
         return;
       }
       reviewState.setPendingReview(item.articleId, false);
@@ -49,7 +52,10 @@ export function useArticleReviewActions(onSuccess: () => unknown) {
       if (!active) return;
       if (error) {
         const { code } = getArticleRequestError(error);
-        if (code === 40901 || code === 40904) await onSuccess();
+        if (code === 40901 || code === 40904) {
+          await reviewState.refresh(item.articleId);
+          if (active) await onSuccess();
+        }
         return;
       }
       reviewState.setPendingReview(item.articleId, false);
