@@ -34,7 +34,7 @@ onActivated(load);
     <NCard :bordered="false" class="card-wrapper">
       <ArticleSearch v-model="query" :loading="loading" @search="search" @reset="reset" />
     </NCard>
-    <NCard title="我的草稿" :bordered="false" class="card-wrapper">
+    <NCard title="草稿" :bordered="false" class="card-wrapper">
       <NAlert v-if="errorText" type="error">{{ errorText }}</NAlert>
       <NDataTable
         remote

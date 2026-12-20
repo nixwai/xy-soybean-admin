@@ -2,7 +2,7 @@
 export type ArticleForm = Pick<Api.Article.Draft, 'title' | 'summary' | 'categoryId' | 'coverUrl' | 'bodyHtml'>;
 
 /** 同一保存流程的触发来源。 */
-export type ArticleSaveSource = 'auto' | 'manual' | 'leave' | 'publish';
+export type ArticleSaveSource = 'auto' | 'manual' | 'leave' | 'submit';
 
 /** 保存结果需要在页面各区域共同显示的失败状态。 */
 export interface ArticleSaveIssue {
@@ -18,8 +18,8 @@ export interface ArticleEditorImageActions {
   reportError: (message: string) => void;
 }
 
-/** 当前草稿的发布阶段和请求状态。 */
-export interface ArticlePublishState {
-  stage: 'idle' | 'conflict' | 'uncertain' | 'published';
+/** 当前草稿的提交审核阶段和请求状态。 */
+export interface ArticleSubmitState {
+  stage: 'idle' | 'conflict' | 'uncertain' | 'submitted';
   busy: boolean;
 }

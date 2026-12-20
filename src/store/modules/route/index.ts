@@ -130,11 +130,13 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
   /** Global breadcrumbs */
   const breadcrumbs = computed(() => getBreadcrumbsByRoute(router.currentRoute.value, menus.value));
 
-  /** Reset store */
+  /** 清理授权路由与缓存，重新建立常量路由。 */
   async function resetStore() {
     const routeStore = useRouteStore();
 
     routeStore.$reset();
+    // 私有授权路由不参与 Store 的公开状态重置，结束身份时显式丢弃。
+    authRoutes.value = [];
 
     resetVueRoutes();
 

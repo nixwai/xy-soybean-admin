@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createArticleCategorySearch } from '@/views/operation-management/article-category/config/constants';
 import { toCategoryFilters } from '@/views/operation-management/article-category/utils/category-filters';
-import { createArticleDraftSearch, createArticleSearch } from '@/views/operation-management/article/config/constants';
-import { toArticleFilters, toDraftFilters } from '@/views/operation-management/article/utils/article-filters';
+import {
+  createArticleDraftSearch,
+  createArticleReviewSearch,
+  createArticleSearch
+} from '@/views/operation-management/article/config/constants';
+import {
+  toArticleFilters,
+  toArticleReviewFilters,
+  toDraftFilters
+} from '@/views/operation-management/article/utils/article-filters';
 
 describe('文章列表筛选', () => {
   it('文章、草稿和分类分别维护原有的默认筛选值', () => {
@@ -15,6 +23,12 @@ describe('文章列表筛选', () => {
       publishedRange: null
     });
     expect(createArticleDraftSearch()).toEqual({ title: '', categoryId: null });
+    expect(createArticleReviewSearch()).toEqual({
+      title: '',
+      categoryId: null,
+      submittedByName: '',
+      submittedRange: null
+    });
     expect(createArticleCategorySearch()).toEqual({ name: '', createdByName: '', createdRange: null });
   });
 
@@ -39,6 +53,21 @@ describe('文章列表筛选', () => {
       publishedTo: new Date(2026, 11, 4, 23, 59, 59, 999).toISOString()
     });
     expect(toDraftFilters({ title: '', categoryId: 'c1' })).toEqual({ title: '', categoryId: 'c1' });
+    const submittedAt = new Date(2026, 11, 4, 10).getTime();
+    expect(
+      toArticleReviewFilters({
+        title: '审核',
+        categoryId: 'c2',
+        submittedByName: '运营',
+        submittedRange: [submittedAt, submittedAt]
+      })
+    ).toEqual({
+      title: '审核',
+      categoryId: 'c2',
+      submittedByName: '运营',
+      submittedFrom: new Date(2026, 11, 4).toISOString(),
+      submittedTo: new Date(2026, 11, 4, 23, 59, 59, 999).toISOString()
+    });
     expect(toCategoryFilters({ name: '分类', createdByName: '张三', createdRange: null })).toEqual({
       name: '分类',
       createdByName: '张三',

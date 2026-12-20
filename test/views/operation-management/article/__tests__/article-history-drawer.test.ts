@@ -23,7 +23,10 @@ const article: Api.Article.ArticleSummary = {
   createdAt: timestamp,
   publishedBy: 'u1',
   publishedByName: '运营',
-  publishedAt: timestamp
+  publishedAt: timestamp,
+  onlineChangedBy: 'u1',
+  onlineChangedByName: '运营',
+  onlineChangedAt: timestamp
 };
 
 function versions(title: string, articleId = article.id, total = 1, totalPages = 1) {
@@ -32,9 +35,18 @@ function versions(title: string, articleId = article.id, total = 1, totalPages =
     articleId,
     version: 1,
     title,
+    sourceVersionId: null,
+    status: 'published',
+    submittedBy: 'u1',
+    submittedByName: '运营',
+    submittedAt: timestamp,
     publishedBy: 'u1',
     publishedByName: '运营',
-    publishedAt: timestamp
+    publishedAt: timestamp,
+    rejectedBy: null,
+    rejectedByName: null,
+    rejectedAt: null,
+    rejectReason: null
   };
   return { data: { items: [item], total, totalPages }, error: null };
 }
@@ -96,6 +108,52 @@ it('挂载时不请求，同篇文章重复打开时回到第一页并保留每�
     [{ articleId: 'a1', page: 1, pageSize: 50 }]
   ]);
   expect(onContextChanged).toHaveBeenCalledOnce();
+});
+
+it('版本历史展示待审核、已驳回与已发布状态及审核元数据', async () => {
+  fetchArticleVersionList.mockResolvedValueOnce({
+    data: {
+      items: [
+        {
+          ...versions('待审核版本').data.items[0],
+          id: 'v3',
+          version: 3,
+          title: '待审核版本',
+          status: 'pending',
+          submittedByName: '提交人',
+          publishedBy: null,
+          publishedByName: null,
+          publishedAt: null
+        },
+        {
+          ...versions('驳回版本').data.items[0],
+          id: 'v2',
+          version: 2,
+          title: '驳回版本',
+          status: 'rejected',
+          submittedByName: '提交人',
+          publishedBy: null,
+          publishedByName: null,
+          publishedAt: null,
+          rejectedBy: 'u2',
+          rejectedByName: '审核人',
+          rejectedAt: timestamp,
+          rejectReason: '请补充来源'
+        },
+        versions('线上版本').data.items[0]
+      ],
+      total: 3,
+      totalPages: 1
+    },
+    error: null
+  });
+  const drawer = mountDrawer();
+  drawer.open(article);
+  await vi.waitFor(() => expect(document.body.textContent).toContain('待审核版本'));
+  expect(document.body.textContent).toContain('待审核');
+  expect(document.body.textContent).toContain('已驳回');
+  expect(document.body.textContent).toContain('已发布');
+  expect(document.body.textContent).toContain('当前版本');
 });
 
 it('切换和关闭后忽略旧请求，重新打开时只显示新结果', async () => {

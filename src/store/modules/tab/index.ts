@@ -164,11 +164,8 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
     } else {
       const activeTabCandidate = updatedTabs[updatedTabs.length - 1] || homeTab.value;
 
-      if (activeTabCandidate) {
-        // Ensure there's a tab to switch to
-        await switchRouteByTab(activeTabCandidate);
-      }
-      // Update the tabs array regardless of switch success or if a candidate was found
+      // 导航成功后才移除页签，取消或被新导航取代时保留当前集合。
+      if (!activeTabCandidate || (await switchRouteByTab(activeTabCandidate))) return;
       update();
     }
 
@@ -229,7 +226,7 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
   async function clearRightTabs(tabId: string) {
     const isHomeTab = tabId === homeTab.value?.id;
     if (isHomeTab) {
-      clearTabs();
+      await clearTabs();
       return;
     }
 
@@ -337,6 +334,13 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
     }
   }
 
+  /** 清空身份关联的页签与活动状态，不发起关闭页签导航。 */
+  function resetTabs() {
+    tabs.value = [];
+    homeTab.value = undefined;
+    activeTabId.value = '';
+  }
+
   /** Cache tabs */
   function cacheTabs() {
     if (!themeStore.tab.cache) return;
@@ -362,6 +366,7 @@ export const useTabStore = defineStore(SetupStoreId.Tab, () => {
     removeTabByRouteName,
     replaceTab,
     clearTabs,
+    resetTabs,
     clearLeftTabs,
     clearRightTabs,
     fixTab,

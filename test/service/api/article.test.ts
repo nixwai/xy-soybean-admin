@@ -24,7 +24,9 @@ describe('文章 API 请求契约', () => {
       { ...pageQuery, articleId: 'a1' }
     ],
     [() => api.fetchArticleDraftList(pageQuery), '/article/draft/list', pageQuery],
-    [() => api.fetchArticleDraftDetail({ id: 'd1' }), '/article/draft/detail', { id: 'd1' }]
+    [() => api.fetchArticleDraftDetail({ id: 'd1' }), '/article/draft/detail', { id: 'd1' }],
+    [() => api.fetchArticleReviewList(pageQuery), '/article/review/list', pageQuery],
+    [() => api.fetchArticleReviewDetail({ versionId: 'v1' }), '/article/review/detail', { versionId: 'v1' }]
   ] as const)('将查询字段原样交给 GET 请求：%s %s', (fetch, url, params) => {
     fetch();
 
@@ -66,9 +68,19 @@ describe('文章 API 请求契约', () => {
     ],
     [() => api.fetchArticleDraftHardDelete(draftRef), '/article/draft/hard-delete', draftRef],
     [
-      () => api.fetchArticlePublish({ ...draftRef, expectedCurrentVersionId: null }),
-      '/article/publish',
+      () => api.fetchArticleReviewSubmit({ ...draftRef, expectedCurrentVersionId: null }),
+      '/article/review/submit',
       { ...draftRef, expectedCurrentVersionId: null }
+    ],
+    [
+      () => api.fetchArticleReviewPublish({ versionId: 'v1', expectedCurrentVersionId: null }),
+      '/article/review/publish',
+      { versionId: 'v1', expectedCurrentVersionId: null }
+    ],
+    [
+      () => api.fetchArticleReviewReject({ versionId: 'v1', expectedCurrentVersionId: null, reason: '请修改' }),
+      '/article/review/reject',
+      { versionId: 'v1', expectedCurrentVersionId: null, reason: '请修改' }
     ]
   ] as const)('将变更字段原样交给 POST 请求：%s %s', (fetch, url, data) => {
     fetch();

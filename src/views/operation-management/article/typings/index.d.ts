@@ -12,5 +12,11 @@ export interface ArticleListSearchModel extends ArticleBasicSearchModel {
   publishedRange: [number, number] | null;
 }
 
+/** 待审核文章筛选表单。 */
+export interface ArticleReviewSearchModel extends ArticleBasicSearchModel {
+  submittedByName: string;
+  submittedRange: [number, number] | null;
+}
+
 /** 文章管理页的视图页签。 */
-export type ArticleViewTab = 'articles' | 'drafts';
+export type ArticleViewTab = 'articles' | 'review' | 'drafts';

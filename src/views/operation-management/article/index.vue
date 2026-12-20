@@ -11,6 +11,7 @@ import ArticleContentPreviewModal from './components/article-content-preview-mod
 import ArticleDrafts from './components/article-drafts.vue';
 import ArticleHistoryDrawer from './components/article-history-drawer.vue';
 import ArticleList from './components/article-list.vue';
+import ArticleReviewList from './components/article-review-list.vue';
 import ArticleViewTabs from './components/article-view-tabs.vue';
 
 const { hasAuth } = useAuth();
@@ -30,7 +31,7 @@ function handleHistoryContextChange() {
 }
 
 watch(activeTab, tab => {
-  if (tab === 'drafts') previewModal.value?.close();
+  if (tab !== 'articles') previewModal.value?.close();
 });
 </script>
 
@@ -54,6 +55,7 @@ watch(activeTab, tab => {
         :entry-pending="pending"
         @resume="resume"
       />
+      <ArticleReviewList v-else-if="activeTab === 'review'" />
       <ArticleList
         v-else
         :entry-pending="pending"

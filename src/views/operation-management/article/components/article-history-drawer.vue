@@ -35,6 +35,12 @@ function open(value: Api.Article.ArticleSummary) {
 
 defineExpose({ open });
 
+function statusMeta(status: Api.Article.VersionStatus) {
+  if (status === 'published') return { label: '已发布', type: 'success' as const };
+  if (status === 'rejected') return { label: '已驳回', type: 'error' as const };
+  return { label: '待审核', type: 'warning' as const };
+}
+
 function renderVersion(row: Api.Article.VersionSummary) {
   return h(NSpace, { size: 6, align: 'center', wrap: false }, () => [
     h(
@@ -56,11 +62,22 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
     {
       title: '版本',
       key: 'version',
-      width: 120,
+      width: 150,
       render: renderVersion
     },
     { title: '标题', key: 'title', minWidth: 140, ellipsis: { tooltip: true } },
-    { title: '发布人', key: 'publishedByName', width: 100, ellipsis: { tooltip: true } },
+    {
+      title: '状态',
+      key: 'status',
+      width: 90,
+      render: row => {
+        const meta = statusMeta(row.status);
+        return h(NTag, { size: 'small', type: meta.type }, () => meta.label);
+      }
+    },
+    { title: '提交人', key: 'submittedByName', width: 100, ellipsis: { tooltip: true } },
+    { title: '提交时间', key: 'submittedAt', width: 165, render: row => formatDateTime(row.submittedAt) },
+    { title: '发布人', key: 'publishedByName', width: 100, render: row => row.publishedByName ?? '-' },
     { title: '发布时间', key: 'publishedAt', width: 165, render: row => formatDateTime(row.publishedAt) }
   ];
 
@@ -99,7 +116,7 @@ onDeactivated(() => handleDrawerVisibility(false));
 </script>
 
 <template>
-  <NDrawer :show="Boolean(article)" :width="800" @update:show="handleDrawerVisibility">
+  <NDrawer :show="Boolean(article)" :width="920" @update:show="handleDrawerVisibility">
     <NDrawerContent title="历史版本" closable>
       <NSpace vertical :size="16">
         <NAlert v-if="errorText" type="error">

@@ -90,9 +90,29 @@ export function fetchArticleDraftHardDelete(data: Api.Article.DraftRevisionReque
   return request<null>({ url: '/article/draft/hard-delete', method: 'post', data });
 }
 
-/** 将草稿发布为文章的新版本。 */
-export function fetchArticlePublish(data: Api.Article.PublishRequest) {
-  return request<Api.Article.PublishResponse>({ url: '/article/publish', method: 'post', data });
+/** 查询全部待审核文章。 */
+export function fetchArticleReviewList(params: Api.Article.ReviewListQuery) {
+  return request<Api.Article.Page<Api.Article.ReviewItem>>({ url: '/article/review/list', method: 'get', params });
+}
+
+/** 查询待审核版本的完整预览内容。 */
+export function fetchArticleReviewDetail(params: Api.Article.ReviewDetailQuery) {
+  return request<Api.Article.ReviewDetail>({ url: '/article/review/detail', method: 'get', params });
+}
+
+/** 将本人草稿提交审核。 */
+export function fetchArticleReviewSubmit(data: Api.Article.SubmitReviewRequest) {
+  return request<Api.Article.SubmitReviewResponse>({ url: '/article/review/submit', method: 'post', data });
+}
+
+/** 审核发布待审核版本并上架。 */
+export function fetchArticleReviewPublish(data: Api.Article.ReviewActionRequest) {
+  return request<Api.Article.ReviewPublishResponse>({ url: '/article/review/publish', method: 'post', data });
+}
+
+/** 驳回待审核版本并恢复提交人草稿。 */
+export function fetchArticleReviewReject(data: Api.Article.ReviewRejectRequest) {
+  return request<Api.Article.ReviewRejectResponse>({ url: '/article/review/reject', method: 'post', data });
 }
 
 function uploadArticleImage(url: string, file: File) {

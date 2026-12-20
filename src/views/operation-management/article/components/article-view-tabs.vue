@@ -12,13 +12,16 @@ const activeTab = defineModel<ArticleViewTab>({ required: true });
     <NButton :type="activeTab === 'articles' ? 'primary' : 'default'" secondary @click="activeTab = 'articles'">
       文章列表
     </NButton>
+    <NButton :type="activeTab === 'review' ? 'primary' : 'default'" secondary @click="activeTab = 'review'">
+      待审核
+    </NButton>
     <NButton
       v-permission="PERMISSION_CODE.ARTICLE_EDIT"
       :type="activeTab === 'drafts' ? 'primary' : 'default'"
       secondary
       @click="activeTab = 'drafts'"
     >
-      我的草稿
+      草稿
     </NButton>
   </NButtonGroup>
 </template>

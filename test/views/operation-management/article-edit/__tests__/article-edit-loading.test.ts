@@ -42,7 +42,8 @@ const draft: Api.Article.Draft = {
   coverUrl: null,
   bodyHtml: '',
   createdAt: '2026-12-01T08:00:00.000Z',
-  updatedAt: '2026-12-01T08:00:00.000Z'
+  updatedAt: '2026-12-01T08:00:00.000Z',
+  rejectReason: null
 };
 
 let dispose: (() => void) | undefined;

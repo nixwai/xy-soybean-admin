@@ -44,7 +44,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   /** Is login */
   const isLogin = computed(() => Boolean(token.value));
 
-  /** Reset auth store */
+  /** 结束当前鉴权会话，清理身份关联的页签与路由缓存。 */
   async function resetStore() {
     const refreshToken = localStg.get('refreshToken');
     if (refreshToken) {
@@ -53,16 +53,18 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
 
     recordUserId();
 
+    // 仅持久化同身份允许恢复的页签，内存视图在会话结束时立即失效。
+    if (userInfo.userId) tabStore.cacheTabs();
+    tabStore.resetTabs();
     clearAuthStorage();
-
     authStore.$reset();
 
-    if (!route.meta.constant) {
-      await toLogin();
+    try {
+      await routeStore.resetStore();
+      if (!route.meta.constant) await toLogin();
+    } catch {
+      window.$message?.error('未能返回登录页，请重试。');
     }
-
-    tabStore.cacheTabs();
-    routeStore.resetStore();
   }
 
   /** Record the user ID of the previous login session Used to compare with the current user ID on next login */
@@ -75,12 +77,8 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     localStg.set('lastLoginUserId', userInfo.userId);
   }
 
-  /**
-   * Check if current login user is different from previous login user If different, clear all tabs
-   *
-   * @returns {boolean} Whether to clear all tabs
-   */
-  function checkTabClear(): boolean {
+  /** 身份变化时清除上个会话的页签、持久记录与授权路由。 */
+  async function checkTabClear(): Promise<boolean> {
     if (!userInfo.userId) {
       return false;
     }
@@ -90,7 +88,8 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     // Clear all tabs if current user is different from previous user
     if (!lastLoginUserId || lastLoginUserId !== userInfo.userId) {
       localStg.remove('globalTabs');
-      tabStore.clearTabs();
+      tabStore.resetTabs();
+      await routeStore.resetStore();
 
       localStg.remove('lastLoginUserId');
       return true;
@@ -101,7 +100,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   }
 
   /**
-   * Login
+   * 登录并完成当前身份的页面初始化。
    *
    * @param userName User name
    * @param password Password
@@ -110,33 +109,31 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   async function login(userName: string, password: string, redirect = true) {
     startLoading();
 
-    const { data: loginToken, error } = await fetchAuthAdminLogin(userName, password);
+    try {
+      const { data: loginToken, error } = await fetchAuthAdminLogin(userName, password);
 
-    if (!error) {
-      const pass = await loginByToken(loginToken);
-
-      if (pass) {
-        // Check if the tab needs to be cleared
-        const isClear = checkTabClear();
-        let needRedirect = redirect;
-
-        if (isClear) {
-          // If the tab needs to be cleared,it means we don't need to redirect.
-          needRedirect = false;
-        }
-        await redirectFromLogin(needRedirect);
-
-        window.$notification?.success({
-          title: $t('page.login.common.loginSuccess'),
-          content: $t('page.login.common.welcomeBack', { userName: userInfo.userName }),
-          duration: 4500
-        });
+      if (error) {
+        await resetStore();
+        return;
       }
-    } else {
-      resetStore();
-    }
 
-    endLoading();
+      recordUserId();
+      const pass = await loginByToken(loginToken);
+      if (!pass) return;
+
+      const isClear = await checkTabClear();
+      await redirectFromLogin(isClear ? false : redirect);
+
+      window.$notification?.success({
+        title: $t('page.login.common.loginSuccess'),
+        content: $t('page.login.common.welcomeBack', { userName: userInfo.userName }),
+        duration: 4500
+      });
+    } catch {
+      window.$message?.error('登录未完成，请重试。');
+    } finally {
+      endLoading();
+    }
   }
 
   async function loginByToken(loginToken: Api.Auth.LoginToken) {
@@ -177,7 +174,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
       const pass = await getUserInfo();
 
       if (!pass) {
-        resetStore();
+        await resetStore();
       }
     }
   }

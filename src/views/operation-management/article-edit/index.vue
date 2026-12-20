@@ -2,23 +2,23 @@
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { useElementSize } from '@vueuse/core';
-import { NAlert, NSpin } from 'naive-ui';
+import { NAlert, NButton, NSpin } from 'naive-ui';
 import { useAuth } from '@/hooks/business/auth';
-import { ARTICLE_EDIT_PERMISSIONS, ARTICLE_PUBLISH_PERMISSIONS } from './config/article-permissions';
+import { ARTICLE_EDIT_PERMISSIONS } from './config/article-permissions';
 import { getArticleDraftId } from './utils/article-draft';
 import { useArticleDraftStore } from './store/article-draft-store';
 import { useArticleAutosave } from './hooks/use-article-autosave';
 import { useArticleDraftLoad } from './hooks/use-article-draft-load';
 import { useArticleDraftSave } from './hooks/use-article-draft-save';
 import { useArticleLeave } from './hooks/use-article-leave';
-import { useArticlePublish } from './hooks/use-article-publish';
-import { useArticlePublishConfirmation } from './hooks/use-article-publish-confirmation';
+import { useArticleReviewSubmit } from './hooks/use-article-review-submit';
+import { useArticleReviewSubmitConfirmation } from './hooks/use-article-review-submit-confirmation';
 import ArticleBasics from './components/article-basics.vue';
 import ArticleBody from './components/article-body.vue';
 import ArticleCover from './components/article-cover.vue';
 import ArticleDraftConflict from './components/article-dialogs/article-draft-conflict.vue';
 import ArticleLeaveDialog from './components/article-dialogs/article-leave-dialog.vue';
-import ArticlePublishConflictDialog from './components/article-dialogs/article-publish-conflict-dialog.vue';
+import ArticleSubmitConflictDialog from './components/article-dialogs/article-submit-conflict-dialog.vue';
 import ArticleEditorHeader from './components/article-editor-header.vue';
 import ArticlePreview from './components/article-preview.vue';
 import ArticleStatus from './components/article-status.vue';
@@ -31,7 +31,6 @@ const { hasAuth } = useAuth();
 const { height: headerHeight } = useElementSize(useTemplateRef('editorHeader'), undefined, { box: 'border-box' });
 
 const canEdit = computed(() => hasAuth(ARTICLE_EDIT_PERMISSIONS, 'all'));
-const canPublish = computed(() => hasAuth(ARTICLE_PUBLISH_PERMISSIONS, 'all'));
 
 const { loading, errorText, open, reload } = useArticleDraftLoad();
 
@@ -44,13 +43,14 @@ const leave = useArticleLeave({
 });
 const { show: showLeave, leaving, trying: savingToLeave, returnToList } = leave;
 
-const publisher = useArticlePublish({
+const submitter = useArticleReviewSubmit({
   save,
-  onPublished: () => returnToList()
+  onSubmitted: () => void returnToList()
 });
-const { message: publishMessage, onlineVersion } = publisher;
+const { message: submitMessage, retry, reloadLatestVersion, cancelConflict } = submitter;
 
 const canSaveDraft = computed(() => canSave('manual'));
+const canSubmitReview = computed(() => canSave('submit'));
 
 const fieldsDisabled = computed(() => !canEdit.value || leaving.value || store.isFormLocked);
 /** 页头显示的自动保存暂停状态，与表单是否有改动无关。 */
@@ -59,25 +59,25 @@ const autosave = useArticleAutosave(() => {
   if (!leaving.value) void save('auto');
 });
 
-const { open: openPublishConfirmation } = useArticlePublishConfirmation({
+const { open: openSubmitConfirmation } = useArticleReviewSubmitConfirmation({
   disabled: computed(
-    () => loading.value || !canPublish.value || leaving.value || store.isFormLocked || store.hasPendingUpload
+    () => loading.value || !canEdit.value || leaving.value || store.isFormLocked || store.hasPendingUpload
   ),
-  onConfirm: () => void publisher.publish()
+  onConfirm: () => void submitter.submit()
 });
 
 const draftId = computed(() => getArticleDraftId(route.query.draftId));
 
 /** 按路由草稿编号开启新的编辑会话。 */
 async function loadRoute(id: string | null) {
-  publisher.reset();
+  submitter.reset();
   autosave.stop();
   if (await open(id)) autosave.start();
 }
 
-/** 服务器版成功载入后才丢弃上一次发布的上下文。 */
+/** 服务器版成功载入后才丢弃上一次提交审核上下文。 */
 async function handleReload() {
-  if (await reload()) publisher.reset();
+  if (await reload()) submitter.reset();
 }
 
 watch(draftId, id => void loadRoute(id));
@@ -109,7 +109,7 @@ onBeforeUnmount(() => {
           <ArticleStatus v-if="store.draft" :autosave-paused="autosavePaused" />
         </template>
         <template #actions>
-          <NButton :disabled="leaving || store.isPublishBlocked" @click="returnToList">返回文章列表</NButton>
+          <NButton :disabled="leaving || store.isSubmitBlocked" @click="returnToList">返回文章列表</NButton>
           <NButton
             v-show="store.draft"
             v-permission.all="ARTICLE_EDIT_PERMISSIONS"
@@ -120,14 +120,14 @@ onBeforeUnmount(() => {
             保存草稿
           </NButton>
           <NButton
-            v-show="store.draft && store.publishStage === 'idle'"
-            v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
+            v-show="store.draft && store.submitStage === 'idle'"
+            v-permission.all="ARTICLE_EDIT_PERMISSIONS"
             type="primary"
-            :disabled="!canPublish || !canSaveDraft || leaving"
-            :loading="store.isPublishing"
-            @click="openPublishConfirmation"
+            :disabled="!canSubmitReview || leaving"
+            :loading="store.isSubmitting"
+            @click="openSubmitConfirmation"
           >
-            发布文章
+            提交审核
           </NButton>
         </template>
       </ArticleEditorHeader>
@@ -148,29 +148,34 @@ onBeforeUnmount(() => {
       <template v-if="store.draft">
         <div class="mb-12px grid gap-8px">
           <NAlert v-if="!canEdit" type="warning">当前账号无法编辑草稿，自动保存已停止。</NAlert>
+          <NAlert v-if="store.rejectReason" type="warning" title="审核驳回原因" :show-icon="false">
+            {{ store.rejectReason }}
+          </NAlert>
           <ArticleDraftConflict
             v-if="store.saveIssue"
             :disabled="!canEdit || leaving || store.isDraftReloadBlocked"
             @reload="handleReload"
           />
           <NAlert v-if="store.draftIssue && !store.hasPendingUpload" type="warning">{{ store.draftIssue }}</NAlert>
-          <NAlert v-if="store.publishStage === 'uncertain'" type="warning" title="发布结果尚未确认">
-            {{ publishMessage }}
+          <NAlert v-if="store.submitStage === 'uncertain'" type="warning" title="提交审核结果尚未确认">
+            {{ submitMessage }}
             <NButton
-              v-permission.all="ARTICLE_PUBLISH_PERMISSIONS"
+              v-permission.all="ARTICLE_EDIT_PERMISSIONS"
               class="ml-10px"
               size="small"
               secondary
               type="warning"
-              :loading="store.isPublishing"
-              :disabled="!canPublish || leaving"
-              @click="publisher.retry()"
+              :loading="store.isSubmitting"
+              :disabled="!canEdit || leaving"
+              @click="retry"
             >
-              重试同一次发布
+              重试同一次提交
             </NButton>
           </NAlert>
-          <NAlert v-else-if="store.publishStage === 'idle' && publishMessage" type="error">{{ publishMessage }}</NAlert>
-          <NAlert v-else-if="store.publishStage === 'published'" type="success">文章已发布，可以返回文章列表。</NAlert>
+          <NAlert v-else-if="store.submitStage === 'idle' && submitMessage" type="error">{{ submitMessage }}</NAlert>
+          <NAlert v-else-if="store.submitStage === 'submitted'" type="success">
+            文章已提交审核，可以返回文章列表。
+          </NAlert>
         </div>
         <div :key="store.session" class="grid grid-cols-[minmax(0,1fr)_minmax(300px,34%)] items-start gap-24px">
           <section class="min-w-0 grid grid-cols-[minmax(0,1fr)] gap-12px" aria-label="编辑内容">
@@ -182,14 +187,13 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
-      <ArticlePublishConflictDialog
-        :show="store.publishStage === 'conflict'"
-        :busy="store.isPublishing"
-        :message="publishMessage"
-        :version="onlineVersion"
-        @confirm="publisher.confirmOverwrite"
-        @refresh="publisher.refreshOnlineVersion"
-        @cancel="publisher.cancelConflict"
+      <ArticleSubmitConflictDialog
+        :show="store.submitStage === 'conflict'"
+        :busy="store.isSubmitting"
+        :message="submitMessage"
+        :disabled="!canEdit || leaving"
+        @reload="reloadLatestVersion"
+        @cancel="cancelConflict"
       />
       <ArticleLeaveDialog
         :show="showLeave"

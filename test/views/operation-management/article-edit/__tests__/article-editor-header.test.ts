@@ -6,10 +6,7 @@ import { createPinia } from 'pinia';
 import { NButton, NInput, NModal } from 'naive-ui';
 import { permission } from '@/directives/permission';
 import ArticleEditorHeader from '@/views/operation-management/article-edit/components/article-editor-header.vue';
-import {
-  ARTICLE_EDIT_PERMISSIONS,
-  ARTICLE_PUBLISH_PERMISSIONS
-} from '@/views/operation-management/article-edit/config/article-permissions';
+import { ARTICLE_EDIT_PERMISSIONS } from '@/views/operation-management/article-edit/config/article-permissions';
 import ArticleEdit from '@/views/operation-management/article-edit/index.vue';
 import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
 
@@ -57,7 +54,8 @@ const draft: Api.Article.Draft = {
   coverUrl: null,
   bodyHtml: '',
   createdAt: '2026-12-01T08:00:00.000Z',
-  updatedAt: '2026-12-01T08:00:00.000Z'
+  updatedAt: '2026-12-01T08:00:00.000Z',
+  rejectReason: null
 };
 
 let dispose: (() => void) | undefined;
@@ -115,11 +113,11 @@ describe('文章编辑页头', () => {
     expect([...root.querySelectorAll('button')].map(button => button.textContent)).toEqual(['自定义操作']);
   });
 
-  it('无发布权限时，换稿前后只显示有权执行的操作', async () => {
+  it('具备编辑权限时，换稿前后显示保存与提交审核操作', async () => {
     const { visibleActions, status } = mountEditor(ARTICLE_EDIT_PERMISSIONS);
     expect(visibleActions()).toEqual(['返回文章列表']);
     expect(status()).toBeNull();
-    await vi.waitFor(() => expect(visibleActions()).toEqual(['返回文章列表', '保存草稿']));
+    await vi.waitFor(() => expect(visibleActions()).toEqual(['返回文章列表', '保存草稿', '提交审核']));
     expect(status()).not.toBeNull();
 
     fetchArticleDraftDetail.mockResolvedValueOnce({ data: { ...draft, id: 'draft-2' }, error: null });
@@ -127,7 +125,7 @@ describe('文章编辑页头', () => {
     await nextTick();
     expect(visibleActions()).toEqual(['返回文章列表']);
     expect(status()).toBeNull();
-    await vi.waitFor(() => expect(visibleActions()).toEqual(['返回文章列表', '保存草稿']));
+    await vi.waitFor(() => expect(visibleActions()).toEqual(['返回文章列表', '保存草稿', '提交审核']));
     expect(status()).not.toBeNull();
   });
 
@@ -161,11 +159,11 @@ describe('文章编辑页头', () => {
     expect(status()?.textContent).not.toContain('上次保存：');
   });
 
-  it('具备全部权限时仍按业务状态显隐发布按钮', async () => {
-    const { visibleActions, store } = mountEditor(ARTICLE_PUBLISH_PERMISSIONS);
-    await vi.waitFor(() => expect(visibleActions()).toContain('发布文章'));
-    store.setPublishState({ stage: 'published' });
+  it('具备编辑权限时按业务状态显隐提交审核按钮', async () => {
+    const { visibleActions, store } = mountEditor(ARTICLE_EDIT_PERMISSIONS);
+    await vi.waitFor(() => expect(visibleActions()).toContain('提交审核'));
+    store.setSubmitState({ stage: 'submitted' });
     await nextTick();
-    expect(visibleActions()).not.toContain('发布文章');
+    expect(visibleActions()).not.toContain('提交审核');
   });
 });

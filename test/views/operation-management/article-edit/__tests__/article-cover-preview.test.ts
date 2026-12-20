@@ -29,7 +29,8 @@ function mountCover(disabled = false) {
     coverUrl,
     bodyHtml: '',
     createdAt: '2026-12-01T08:00:00.000Z',
-    updatedAt: '2026-12-01T08:00:00.000Z'
+    updatedAt: '2026-12-01T08:00:00.000Z',
+    rejectReason: null
   });
   const app = createApp(ArticleCover, { disabled }).use(pinia);
   app.component('NCard', NCard).component('NButton', NButton);
