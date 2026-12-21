@@ -26,6 +26,7 @@
     "preview": "vp preview",
     "release": "pnpm sa release",
     "test": "pnpm exec vitest run --config vitest.config.ts",
+    "test:coverage": "pnpm exec vitest run --config vitest.config.ts --coverage",
     "typecheck": "vue-tsc --noEmit --skipLibCheck",
     "upkg": "pnpm sa update-pkg"
   },
@@ -66,6 +67,7 @@
     "@types/nprogress": "0.2.3",
     "@vitejs/plugin-vue": "^6.0.9",
     "@vitejs/plugin-vue-jsx": "^5.1.6",
+    "@vitest/coverage-v8": "5.1.0",
     "consola": "3.4.2",
     "eslint": "^10.12.0",
     "jsdom": "28.1.0",
@@ -81,7 +83,7 @@
     "vite-plugin-vue-devtools": "8.2.1",
     "vite-plugin-vue-transition-root-validator": "^0.1.0",
     "vite-plus": "catalog:",
-    "vitest": "5.0.3",
+    "vitest": "5.1.0",
     "vue-tsc": "^3.3.12"
   },
   "engines": {

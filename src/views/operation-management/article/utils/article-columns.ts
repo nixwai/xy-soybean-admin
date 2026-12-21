@@ -8,6 +8,7 @@ type ArticleColumnOptions = {
   canEdit: boolean;
   canChangeStatus: boolean;
   entryPending: boolean;
+  editBlockReason: (articleId: string) => string | null;
   updatingId: string | null;
   onPreviewArticle: (id: string) => void;
   onPreviewCover: (coverUrl: string) => void;
@@ -62,7 +63,8 @@ function renderArticleActions(row: Api.Article.ArticleSummary, options: ArticleC
               {
                 size: 'small',
                 secondary: true,
-                disabled: options.entryPending,
+                disabled: options.entryPending || Boolean(options.editBlockReason(row.id)),
+                title: options.editBlockReason(row.id) ?? undefined,
                 onClick: () => options.onEdit(row.id)
               },
               () => '编辑'

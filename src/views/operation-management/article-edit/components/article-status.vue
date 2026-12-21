@@ -19,11 +19,14 @@ const lastSave = computed(() => {
   const date = new Date(updatedAt);
   return Number.isNaN(date.getTime()) ? null : formatter.format(date);
 });
-/** 优先展示正在执行的操作，其次提示需要处理的保存状态。 */
+/** 优先展示正在执行的操作，其次提示需要处理的保存或提交状态。 */
 const state = computed(() => {
-  if (store.isPublishing) return { label: '发布处理中', type: 'info' as const };
+  if (store.isSubmitting) return { label: '提交处理中', type: 'info' as const };
   if (store.isSaving) return { label: '保存中…', type: 'info' as const };
   if (store.saveIssue) return { label: store.hasDraftConflict ? '草稿修订冲突' : '保存失败', type: 'error' as const };
+  if (store.submitStage === 'conflict') return { label: '文章版本冲突', type: 'warning' as const };
+  if (store.submitStage === 'uncertain') return { label: '提交结果待确认', type: 'warning' as const };
+  if (store.submitStage === 'submitted') return { label: '已提交审核', type: 'success' as const };
   if (store.hasPendingUpload) return { label: '图片上传中', type: 'info' as const };
   if (store.isDirty) return { label: '有未保存修改', type: 'warning' as const };
   return { label: '已保存', type: 'success' as const };

@@ -50,7 +50,8 @@ const allowedAttributes = [
   'colspan',
   'rowspan',
   'span',
-  'scope'
+  'scope',
+  'data-list-item-id'
 ];
 const contentClasses = new Set([
   'image',
@@ -91,7 +92,7 @@ function cleanPresentation(element: HTMLElement) {
   );
   if (classes.length) element.setAttribute('class', classes.join(' '));
   else element.removeAttribute('class');
-  for (const name of ['width', 'height', 'colspan', 'rowspan', 'start']) {
+  for (const name of ['width', 'height', 'colspan', 'rowspan', 'span', 'start']) {
     const value = element.getAttribute(name);
     if (value !== null && !/^[1-9]\d{0,4}$/.test(value)) element.removeAttribute(name);
   }

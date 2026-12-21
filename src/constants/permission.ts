@@ -38,7 +38,7 @@ export const PERMISSION_CODE = {
   ARTICLE_READ: 'article.read',
   /** 管理自己的文章草稿并上传文章图片。 */
   ARTICLE_EDIT: 'article.edit',
-  /** 发布文章草稿。 */
+  /** 审核发布或驳回待审核文章。 */
   ARTICLE_PUBLISH: 'article.publish',
   /** 上架或下架文章。 */
   ARTICLE_STATUS: 'article.status'

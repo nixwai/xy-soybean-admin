@@ -18,7 +18,7 @@ export function useArticleDraftSave() {
 
   function canAttemptSave(source: ArticleSaveSource) {
     if (!store.draft || !canEdit() || store.hasPendingUpload || store.hasDraftConflict) return false;
-    if (store.isFormLocked && source !== 'publish') return false;
+    if (store.isFormLocked && source !== 'submit') return false;
     return source !== 'auto' || !store.saveIssue;
   }
 

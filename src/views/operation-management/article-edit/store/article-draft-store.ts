@@ -2,18 +2,19 @@ import { computed, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 import type {
   ArticleForm,
-  ArticlePublishState,
-  ArticleSaveIssue
+  ArticleSaveIssue,
+  ArticleSubmitState
 } from '@/views/operation-management/article-edit/typings';
 import { analyzeArticleHtml, readStoredArticleImages } from '@/views/operation-management/utils/article-html';
 import { toArticleForm } from '../utils/article-draft';
-import { getDraftValidationIssue, getPublishRequiredIssue } from '../utils/article-validation';
+import { getDraftValidationIssue, getSubmitRequiredIssue } from '../utils/article-validation';
 
 interface ArticleDraftDocumentState {
   draft: Api.Article.Draft | null;
   form: ArticleForm;
   baseline: ArticleForm;
   categoryName: string | null;
+  rejectReason: string | null;
 }
 
 interface ArticleDraftSaveState {
@@ -30,7 +31,7 @@ interface ArticleDraftState {
   session: number;
   document: ArticleDraftDocumentState;
   save: ArticleDraftSaveState;
-  publish: ArticlePublishState;
+  submit: ArticleSubmitState;
   images: ArticleDraftImagesState;
 }
 
@@ -38,7 +39,7 @@ function createForm(): ArticleForm {
   return { title: '', summary: '', categoryId: null, coverUrl: null, bodyHtml: '' };
 }
 
-function createPublishState(): ArticlePublishState {
+function createSubmitState(): ArticleSubmitState {
   return { stage: 'idle', busy: false };
 }
 
@@ -50,15 +51,16 @@ function createState(session: number, draft: Api.Article.Draft | null = null): A
       draft: draft ? { ...draft } : null,
       form,
       baseline: { ...form },
-      categoryName: draft?.categoryName ?? null
+      categoryName: draft?.categoryName ?? null,
+      rejectReason: draft?.rejectReason ?? null
     },
     save: { busy: false, issue: null },
-    publish: createPublishState(),
+    submit: createSubmitState(),
     images: { uploaded: new Set(draft ? readStoredArticleImages(form.bodyHtml) : []), pending: 0 }
   };
 }
 
-/** 保有当前草稿的唯一表单、修订及发布会话；消费方读取 getter、调用动作更新。 */
+/** 保有当前草稿的唯一表单、修订及提交审核会话；消费方读取 getter、调用动作更新。 */
 export const useArticleDraftStore = defineStore('article-edit-draft', () => {
   const state = shallowRef<ArticleDraftState>(createState(0));
   const draftDocument = computed(() => state.value.document);
@@ -68,15 +70,15 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
   /** 仅在正文或已登记图片变化时重新分析富文本。 */
   const body = computed(() => analyzeArticleHtml(rawBodyHtml.value, uploadedImages.value));
   const draftIssue = computed(() => getDraftValidationIssue(draftForm.value, body.value));
-  const publishIssue = computed(() => draftIssue.value ?? getPublishRequiredIssue(draftForm.value, body.value));
+  const submitIssue = computed(() => draftIssue.value ?? getSubmitRequiredIssue(draftForm.value, body.value));
 
-  /** 冻结正在发布、待确认或已发布的草稿。 */
-  const isFormLocked = computed(() => state.value.publish.busy || state.value.publish.stage !== 'idle');
+  /** 冻结正在提交审核、待确认或已提交的草稿。 */
+  const isFormLocked = computed(() => state.value.submit.busy || state.value.submit.stage !== 'idle');
   const isSaving = computed(() => state.value.save.busy);
   const saveIssue = computed(() => state.value.save.issue);
   const hasDraftConflict = computed(() => saveIssue.value?.kind === 'conflict');
   const hasPendingUpload = computed(() => state.value.images.pending > 0);
-  /** 有在途写入或发布锁时不能替换当前草稿。 */
+  /** 有在途写入或提交锁时不能替换当前草稿。 */
   const isDraftReloadBlocked = computed(() => isSaving.value || hasPendingUpload.value || isFormLocked.value);
   /** 以最后一次已确认的提交快照为基线，不以服务器归一化后的字段为准。 */
   const isDirty = computed(() => {
@@ -111,14 +113,14 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
     };
   }
 
-  /** 更新发布确认和结果，保留未改变的发布上下文。 */
-  function setPublishState(patch: Partial<ArticlePublishState>) {
-    state.value = { ...state.value, publish: { ...state.value.publish, ...patch } };
+  /** 更新提交审核确认和结果。 */
+  function setSubmitState(patch: Partial<ArticleSubmitState>) {
+    state.value = { ...state.value, submit: { ...state.value.submit, ...patch } };
   }
 
-  /** 清理发布状态，保留当前表单。 */
-  function resetPublishState() {
-    state.value = { ...state.value, publish: createPublishState() };
+  /** 清理提交审核状态，保留当前表单。 */
+  function resetSubmitState() {
+    state.value = { ...state.value, submit: createSubmitState() };
   }
 
   /** 标记当前草稿的保存请求状态。 */
@@ -155,7 +157,8 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
         ...current.document,
         draft: { ...saved },
         baseline: toArticleForm(sent),
-        categoryName: form.categoryId === sent.categoryId ? saved.categoryName : categoryName
+        categoryName: form.categoryId === sent.categoryId ? saved.categoryName : categoryName,
+        rejectReason: saved.rejectReason
       },
       save: { ...current.save, issue: null }
     };
@@ -195,31 +198,31 @@ export const useArticleDraftStore = defineStore('article-edit-draft', () => {
     form: draftForm,
     body,
     draftIssue,
-    publishIssue,
+    submitIssue,
     categoryName: computed(() => draftDocument.value.categoryName),
+    rejectReason: computed(() => draftDocument.value.rejectReason),
     session: computed(() => state.value.session),
     isFormLocked,
     isSaving,
     saveIssue,
     hasDraftConflict,
     isDraftReloadBlocked,
-    publishStage: computed(() => state.value.publish.stage),
-    isPublishing: computed(() => state.value.publish.busy),
-    /** 发布在途或待确认覆盖时不可离开；结果未知时仍可确认离开。 */
-    isPublishBlocked: computed(
+    submitStage: computed(() => state.value.submit.stage),
+    isSubmitting: computed(() => state.value.submit.busy),
+    /** 提交在途或待确认覆盖时不可离开；结果未知时仍可确认离开。 */
+    isSubmitBlocked: computed(
       () =>
-        (state.value.publish.busy && state.value.publish.stage !== 'published') ||
-        state.value.publish.stage === 'conflict'
+        (state.value.submit.busy && state.value.submit.stage !== 'submitted') || state.value.submit.stage === 'conflict'
     ),
-    hasUnconfirmedPublish: computed(() => state.value.publish.stage === 'uncertain'),
+    hasUnconfirmedSubmit: computed(() => state.value.submit.stage === 'uncertain'),
     hasPendingUpload,
     isDirty,
     reset,
     openDraft,
     setForm,
     selectCategory,
-    setPublishState,
-    resetPublishState,
+    setSubmitState,
+    resetSubmitState,
     setSaving,
     setSaveIssue,
     markConflict,

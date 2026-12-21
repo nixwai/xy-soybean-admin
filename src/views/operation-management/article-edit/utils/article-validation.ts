@@ -19,8 +19,8 @@ export function getDraftValidationIssue(form: ArticleForm, body: ArticleHtmlAnal
   return null;
 }
 
-/** 仅检查发布必填项；草稿内容限制不属于此判断。 */
-export function getPublishRequiredIssue(form: ArticleForm, body: ArticleHtmlAnalysis) {
+/** 仅检查提交审核必填项；草稿内容限制不属于此判断。 */
+export function getSubmitRequiredIssue(form: ArticleForm, body: ArticleHtmlAnalysis) {
   if (!form.title.replace(/[\p{White_Space}\p{Cf}]/gu, '')) return '请填写文章标题';
   if (!form.categoryId) return '请选择内容分类';
   if (!form.coverUrl) return '请上传封面图片';

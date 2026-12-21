@@ -8,10 +8,21 @@ export function toArticleForm({ title, summary, categoryId, coverUrl, bodyHtml }
 /** 判断响应是否属于当前草稿，并含有可继续编辑的表单和修订信息。 */
 export function isArticleDraft(data: Api.Article.Draft | null, id: string) {
   if (!data || data.id !== id || !Number.isSafeInteger(data.revision) || data.revision < 0) return false;
-  const { title, summary, bodyHtml, updatedAt, articleId, baseVersionId, categoryId, categoryName, coverUrl } = data;
+  const {
+    title,
+    summary,
+    bodyHtml,
+    updatedAt,
+    articleId,
+    baseVersionId,
+    categoryId,
+    categoryName,
+    coverUrl,
+    rejectReason
+  } = data;
   return (
     [title, summary, bodyHtml, updatedAt].every(value => typeof value === 'string') &&
-    [articleId, baseVersionId, categoryId, categoryName, coverUrl].every(
+    [articleId, baseVersionId, categoryId, categoryName, coverUrl, rejectReason].every(
       value => value === null || typeof value === 'string'
     )
   );

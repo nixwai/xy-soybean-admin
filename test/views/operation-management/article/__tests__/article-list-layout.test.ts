@@ -77,7 +77,7 @@ it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回�
   input.value = '保留文章筛选';
   input.dispatchEvent(new Event('input', { bubbles: true }));
 
-  button('我的草稿')?.click();
+  button('草稿')?.click();
   await nextTick();
   expect(visible(input)).toBe(false);
   const draftForm = [...root.querySelectorAll('form')].find(visible)!;
@@ -96,7 +96,7 @@ it('文章与草稿页签分别以独立卡片展示筛选区和列表，切回�
 it('返回文章管理时保留草稿页签，只刷新当前子列表一次', async () => {
   const showPage = ref(true);
   const root = mountPage(showPage);
-  const draftTab = [...root.querySelectorAll('button')].find(node => node.textContent?.trim() === '我的草稿')!;
+  const draftTab = [...root.querySelectorAll('button')].find(node => node.textContent?.trim() === '草稿')!;
   draftTab.click();
   await nextTick();
   expect(api.fetchArticleDraftList).toHaveBeenCalledOnce();
@@ -106,7 +106,7 @@ it('返回文章管理时保留草稿页签，只刷新当前子列表一次', a
   showPage.value = true;
   await nextTick();
 
-  expect(root.querySelector('.n-card-header__main')?.textContent).toBe('我的草稿');
+  expect(root.querySelector('.n-card-header__main')?.textContent).toBe('草稿');
   expect(api.fetchArticleDraftList).toHaveBeenCalledTimes(2);
   expect(api.fetchArticleList).toHaveBeenCalledOnce();
 });
@@ -126,7 +126,10 @@ const firstArticle = {
   createdAt: '2026-12-04T01:00:00.000Z',
   publishedBy: 'u1',
   publishedByName: '运营',
-  publishedAt: '2026-12-04T01:00:00.000Z'
+  publishedAt: '2026-12-04T01:00:00.000Z',
+  onlineChangedBy: '1',
+  onlineChangedByName: '运营',
+  onlineChangedAt: '2026-12-04T01:00:00.000Z'
 } satisfies Api.Article.ArticleSummary;
 const secondArticle = { ...firstArticle, id: 'a2', title: '文章二', coverUrl: 'https://example.com/cover-2.png' };
 

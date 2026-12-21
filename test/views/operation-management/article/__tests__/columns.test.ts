@@ -31,7 +31,10 @@ const row: Api.Article.ArticleSummary = {
   createdAt: '2026-12-04T01:00:00.000Z',
   publishedBy: '1',
   publishedByName: '运营',
-  publishedAt: '2026-12-04T01:00:00.000Z'
+  publishedAt: '2026-12-04T01:00:00.000Z',
+  onlineChangedBy: '1',
+  onlineChangedByName: '运营',
+  onlineChangedAt: '2026-12-04T01:00:00.000Z'
 };
 
 function renderStatus(canChangeStatus: boolean, updatingId: string | null = null) {
@@ -40,6 +43,7 @@ function renderStatus(canChangeStatus: boolean, updatingId: string | null = null
     canEdit: true,
     canChangeStatus,
     entryPending: false,
+    editBlockReason: () => null,
     updatingId,
     onPreviewArticle: vi.fn(),
     onPreviewCover: vi.fn(),
@@ -121,6 +125,7 @@ describe('文章渲染与净化职责边界', () => {
       canEdit: false,
       canChangeStatus: false,
       entryPending: true,
+      editBlockReason: () => null,
       updatingId: null,
       onPreviewArticle: vi.fn(),
       onPreviewCover: vi.fn(),

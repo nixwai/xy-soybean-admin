@@ -4,9 +4,9 @@ import { NAlert, NButton, NDataTable, NDrawer, NDrawerContent, NSpace, NTag } fr
 import type { DataTableColumns } from 'naive-ui';
 import { PERMISSION_CODE } from '@/constants/permission';
 import { formatDateTime } from '@/utils/datetime';
-import { fetchArticleVersionList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { useArticleReviewStateStore } from '@/views/operation-management/store/article-review-state-store';
 
 const article = shallowRef<Api.Article.ArticleSummary | null>(null);
 const props = defineProps<{ entryPending: boolean }>();
@@ -20,7 +20,8 @@ const { hasAuth } = useAuth();
 /** 从历史版本编辑仍需文章编辑权限。 */
 const canEdit = hasAuth(PERMISSION_CODE.ARTICLE_EDIT);
 
-const { items, loading, errorText, pagination, load, clear, reset } = usePaginatedList(fetchArticleVersionList, {
+const reviewState = useArticleReviewStateStore();
+const { items, loading, errorText, pagination, load, clear, reset } = usePaginatedList(reviewState.loadVersions, {
   createQuery: () => (article.value ? { articleId: article.value.id } : null)
 });
 
@@ -34,6 +35,12 @@ function open(value: Api.Article.ArticleSummary) {
 }
 
 defineExpose({ open });
+
+function statusMeta(status: Api.Article.VersionStatus) {
+  if (status === 'published') return { label: '已发布', type: 'success' as const };
+  if (status === 'rejected') return { label: '已驳回', type: 'error' as const };
+  return { label: '待审核', type: 'warning' as const };
+}
 
 function renderVersion(row: Api.Article.VersionSummary) {
   return h(NSpace, { size: 6, align: 'center', wrap: false }, () => [
@@ -56,15 +63,27 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
     {
       title: '版本',
       key: 'version',
-      width: 120,
+      width: 150,
       render: renderVersion
     },
     { title: '标题', key: 'title', minWidth: 140, ellipsis: { tooltip: true } },
-    { title: '发布人', key: 'publishedByName', width: 100, ellipsis: { tooltip: true } },
+    {
+      title: '状态',
+      key: 'status',
+      width: 90,
+      render: row => {
+        const meta = statusMeta(row.status);
+        return h(NTag, { size: 'small', type: meta.type }, () => meta.label);
+      }
+    },
+    { title: '提交人', key: 'submittedByName', width: 100, ellipsis: { tooltip: true } },
+    { title: '提交时间', key: 'submittedAt', width: 165, render: row => formatDateTime(row.submittedAt) },
+    { title: '发布人', key: 'publishedByName', width: 100, render: row => row.publishedByName ?? '-' },
     { title: '发布时间', key: 'publishedAt', width: 165, render: row => formatDateTime(row.publishedAt) }
   ];
 
   if (!canEdit) return versionColumns;
+  const editBlockReason = errorText.value ?? (article.value ? reviewState.editBlockReason(article.value.id) : null);
   return [
     ...versionColumns,
     {
@@ -78,7 +97,8 @@ const columns = computed<DataTableColumns<Api.Article.VersionSummary>>(() => {
             size: 'small',
             type: 'primary',
             secondary: true,
-            disabled: props.entryPending,
+            disabled: props.entryPending || loading.value || Boolean(editBlockReason),
+            title: editBlockReason ?? undefined,
             onClick: () => emit('editVersion', row.articleId, row.id)
           },
           () => '从此版本编辑'
@@ -99,7 +119,7 @@ onDeactivated(() => handleDrawerVisibility(false));
 </script>
 
 <template>
-  <NDrawer :show="Boolean(article)" :width="800" @update:show="handleDrawerVisibility">
+  <NDrawer :show="Boolean(article)" :width="920" @update:show="handleDrawerVisibility">
     <NDrawerContent title="历史版本" closable>
       <NSpace vertical :size="16">
         <NAlert v-if="errorText" type="error">

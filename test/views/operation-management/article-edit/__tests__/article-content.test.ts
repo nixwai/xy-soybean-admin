@@ -8,7 +8,7 @@ import {
 } from '@/views/operation-management/article-edit/hooks/use-article-image-upload';
 import {
   getDraftValidationIssue,
-  getPublishRequiredIssue
+  getSubmitRequiredIssue
 } from '@/views/operation-management/article-edit/utils/article-validation';
 import { analyzeArticleHtml } from '@/views/operation-management/utils/article-html';
 
@@ -112,7 +112,7 @@ describe('文章内容及上传', () => {
     expect(result.hasInvalidImage).toBe(true);
   });
 
-  it('草稿允许空字段，发布需要类别、封面、标题和可见文本，不接受仅图片或不可见字符', () => {
+  it('草稿允许空字段，提交审核需要类别、封面、标题和可见文本，不接受仅图片或不可见字符', () => {
     const empty = { ...form, title: '', summary: '', coverUrl: null, categoryId: null, bodyHtml: '' };
     expect(getDraftValidationIssue(empty, analyzeArticleHtml('', allowedImages))).toBeNull();
     for (const incomplete of [
@@ -120,15 +120,13 @@ describe('文章内容及上传', () => {
       { ...form, categoryId: null },
       { ...form, coverUrl: null }
     ]) {
-      expect(
-        getPublishRequiredIssue(incomplete, analyzeArticleHtml(incomplete.bodyHtml, allowedImages))
-      ).not.toBeNull();
+      expect(getSubmitRequiredIssue(incomplete, analyzeArticleHtml(incomplete.bodyHtml, allowedImages))).not.toBeNull();
     }
     const invisible = `<p>&nbsp;\u200B<br/></p><p style="display:none">隐藏</p><p hidden>隐藏</p><img src="${upload.url}" alt="图片不算正文"/>`;
     expect(
-      getPublishRequiredIssue({ ...form, bodyHtml: invisible }, analyzeArticleHtml(invisible, allowedImages))
+      getSubmitRequiredIssue({ ...form, bodyHtml: invisible }, analyzeArticleHtml(invisible, allowedImages))
     ).toContain('正文');
-    expect(getPublishRequiredIssue(form, analyzeArticleHtml(form.bodyHtml, allowedImages))).toBeNull();
+    expect(getSubmitRequiredIssue(form, analyzeArticleHtml(form.bodyHtml, allowedImages))).toBeNull();
   });
 
   it('按字符限制标题与摘要、按 UTF-8 体积限制 HTML，拒绝上传占位和外部图片', () => {
@@ -160,7 +158,8 @@ describe('文章内容及上传', () => {
   });
   it('按服务端保留安全排版标记，外链新窗口没有 opener', () => {
     const input = `<figure class="image evil"><img src="${upload.url}" width="800" height="-1"/></figure>
-      <figure class="table"><table><tbody><tr><td colspan="2">单元格</td></tr></tbody></table></figure>
+      <figure class="table"><table><tbody><tr><td colspan="2" span="3">单元格</td></tr></tbody></table></figure>
+      <ol start="3"><li data-list-item-id="item-1" data-other="drop">列表项</li></ol>
       <a href="https://example.test/" target="_blank" rel="opener">链接</a><a href="//example.test">未指定协议</a>`;
     const result = analyzeArticleHtml(input, allowedImages);
     expect(result.html).toContain('<figure class="image">');
@@ -168,6 +167,10 @@ describe('文章内容及上传', () => {
     expect(result.html).toContain('width="800"');
     expect(result.html).not.toContain('height="-1"');
     expect(result.html).toContain('colspan="2"');
+    expect(result.html).toContain('span="3"');
+    expect(result.html).toContain('start="3"');
+    expect(result.html).toContain('data-list-item-id="item-1"');
+    expect(result.html).not.toContain('data-other');
     expect(result.html).toContain('target="_blank" rel="noopener noreferrer"');
     expect(result.html).not.toContain('href="//example.test"');
   });

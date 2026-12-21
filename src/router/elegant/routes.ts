@@ -91,7 +91,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'operation-management_article',
           i18nKey: 'route.operation-management_article',
-          permission: 'article.read',
           icon: 'carbon:document',
           keepAlive: true
         }
@@ -103,7 +102,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'operation-management_article-category',
           i18nKey: 'route.operation-management_article-category',
-          permission: 'article.category.read',
           icon: 'carbon:category',
           keepAlive: true
         }
@@ -115,7 +113,6 @@ export const generatedRoutes: GeneratedRoute[] = [
         meta: {
           title: 'operation-management_article-edit',
           i18nKey: 'route.operation-management_article-edit',
-          permission: 'article.edit',
           hideInMenu: true,
           activeMenu: 'operation-management_article'
         }

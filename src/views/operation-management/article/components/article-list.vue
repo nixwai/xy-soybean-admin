@@ -5,6 +5,7 @@ import { PERMISSION_CODE } from '@/constants/permission';
 import { fetchArticleList } from '@/service/api';
 import { useAuth } from '@/hooks/business/auth';
 import { usePaginatedList } from '@/hooks/common/paginated-list';
+import { useArticleReviewStateStore } from '@/views/operation-management/store/article-review-state-store';
 import { ARTICLE_COVER_COLUMN_WIDTH, createArticleSearch } from '../config/constants';
 import { createArticleColumns } from '../utils/article-columns';
 import { toArticleFilters } from '../utils/article-filters';
@@ -21,7 +22,18 @@ const emit = defineEmits<{
 }>();
 
 const { hasAuth } = useAuth();
-const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchArticleList, {
+const reviewState = useArticleReviewStateStore();
+
+/** 加载当前页文章时一并确认审核状态，避免只根据当前发布版本开放编辑。 */
+async function fetchArticles(query: Api.Article.ArticleListQuery) {
+  const result = await fetchArticleList(query);
+  if (!result.error && result.data && hasAuth(PERMISSION_CODE.ARTICLE_EDIT)) {
+    await Promise.all(result.data.items.map(row => reviewState.refresh(row.id)));
+  }
+  return result;
+}
+
+const { query, items, loading, errorText, pagination, load, search, reset } = usePaginatedList(fetchArticles, {
   createQuery: createArticleSearch,
   toFilters: toArticleFilters
 });
@@ -32,7 +44,8 @@ const columns = computed(() =>
   createArticleColumns({
     canEdit: hasAuth(PERMISSION_CODE.ARTICLE_EDIT),
     canChangeStatus: hasAuth(PERMISSION_CODE.ARTICLE_STATUS),
-    entryPending: props.entryPending,
+    entryPending: props.entryPending || loading.value,
+    editBlockReason: id => errorText.value ?? reviewState.editBlockReason(id),
     updatingId: updatingId.value,
     onPreviewArticle: id => emit('preview', { id }),
     onPreviewCover: handlePreviewCover,

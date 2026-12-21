@@ -25,7 +25,7 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
 
   function hasUnsavedState() {
     return (
-      store.isDirty || store.isSaving || store.hasPendingUpload || store.isPublishBlocked || store.hasUnconfirmedPublish
+      store.isDirty || store.isSaving || store.hasPendingUpload || store.isSubmitBlocked || store.hasUnconfirmedSubmit
     );
   }
 
@@ -38,11 +38,11 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
   }
 
   async function request() {
-    if (store.isPublishBlocked || leaving.value) return false;
+    if (store.isSubmitBlocked || leaving.value) return false;
     const { session } = store;
     leaving.value = true;
     await waitForSave();
-    if (store.session !== session || store.isPublishBlocked) {
+    if (store.session !== session || store.isSubmitBlocked) {
       leaving.value = false;
       return false;
     }
@@ -101,14 +101,14 @@ export function useArticleLeave({ save, waitForSave, canSave }: LeaveOptions) {
     leaving.value = false;
   }
 
-  /** 为未保存内容或未确认的发布触发浏览器离开提示。 */
+  /** 为未保存内容或未确认的提交审核触发浏览器离开提示。 */
   function beforeUnload(event: BeforeUnloadEvent) {
     if (!hasUnsavedState()) return;
     event.preventDefault();
     event.returnValue = '';
   }
 
-  const canLeave = () => store.publishStage === 'published' || request();
+  const canLeave = () => store.submitStage === 'submitted' || request();
   onBeforeRouteLeave(canLeave);
   onBeforeRouteUpdate(
     (to, from) => getArticleDraftId(to.query.draftId) === getArticleDraftId(from.query.draftId) || request()

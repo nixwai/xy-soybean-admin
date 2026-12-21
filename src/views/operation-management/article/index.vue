@@ -6,11 +6,13 @@ import { useAuth } from '@/hooks/business/auth';
 import { useListActivation } from '@/hooks/common/list-activation';
 import type { ArticleViewTab } from '@/views/operation-management/article/typings';
 import { useArticleCategoryStore } from '@/views/operation-management/store/article-category-store';
+import { useArticleReviewStateStore } from '@/views/operation-management/store/article-review-state-store';
 import { useArticleDraftEntry } from './hooks/use-article-draft-entry';
 import ArticleContentPreviewModal from './components/article-content-preview-modal.vue';
 import ArticleDrafts from './components/article-drafts.vue';
 import ArticleHistoryDrawer from './components/article-history-drawer.vue';
 import ArticleList from './components/article-list.vue';
+import ArticleReviewList from './components/article-review-list.vue';
 import ArticleViewTabs from './components/article-view-tabs.vue';
 
 const { hasAuth } = useAuth();
@@ -22,6 +24,7 @@ const { create, open, resume, pending, invalidate } = useArticleDraftEntry();
 
 useListActivation(categoryStore.loadOptions);
 onBeforeUnmount(categoryStore.reset);
+onBeforeUnmount(useArticleReviewStateStore().reset);
 
 /** 历史目标变更时，同步作废预览和进入编辑的请求。 */
 function handleHistoryContextChange() {
@@ -30,7 +33,7 @@ function handleHistoryContextChange() {
 }
 
 watch(activeTab, tab => {
-  if (tab === 'drafts') previewModal.value?.close();
+  if (tab !== 'articles') previewModal.value?.close();
 });
 </script>
 
@@ -54,6 +57,7 @@ watch(activeTab, tab => {
         :entry-pending="pending"
         @resume="resume"
       />
+      <ArticleReviewList v-else-if="activeTab === 'review'" />
       <ArticleList
         v-else
         :entry-pending="pending"

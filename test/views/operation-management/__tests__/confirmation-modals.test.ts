@@ -7,13 +7,13 @@ import {
   NDialogProvider,
   NLoadingBarProvider,
   NMessageProvider,
+  NInput,
   NModal,
   NNotificationProvider
 } from 'naive-ui';
-import { permission } from '@/directives/permission';
 import AppProvider from '@/components/common/app-provider.vue';
-import ArticlePublishConflictDialog from '@/views/operation-management/article-edit/components/article-dialogs/article-publish-conflict-dialog.vue';
-import { useArticlePublishConfirmation } from '@/views/operation-management/article-edit/hooks/use-article-publish-confirmation';
+import ArticleSubmitConflictDialog from '@/views/operation-management/article-edit/components/article-dialogs/article-submit-conflict-dialog.vue';
+import { useArticleReviewSubmitConfirmation } from '@/views/operation-management/article-edit/hooks/use-article-review-submit-confirmation';
 import { useArticleDraftStore } from '@/views/operation-management/article-edit/store/article-draft-store';
 import { useArticleDraftEntry } from '@/views/operation-management/article/hooks/use-article-draft-entry';
 import { useAssetFolderDelete } from '@/views/operation-management/asset/components/asset-folder-panel/hooks/use-asset-folder-delete';
@@ -110,7 +110,8 @@ const publishableDraft: Api.Article.Draft = {
   coverUrl: 'https://test.local/images/article/cover.jpg',
   bodyHtml: `<p>正文</p>${storedBodyImage}`,
   createdAt: '2025-01-01T00:00:00.000Z',
-  updatedAt: '2025-01-01T00:00:00.000Z'
+  updatedAt: '2025-01-01T00:00:00.000Z',
+  rejectReason: null
 };
 
 describe('按需创建的确认弹窗', () => {
@@ -215,15 +216,15 @@ describe('按需创建的确认弹窗', () => {
     });
   });
 
-  it('发布确认实时校验草稿内容，并独立响应禁用状态', async () => {
+  it('提交审核确认实时校验草稿内容，并独立响应禁用状态', async () => {
     const disabled = ref(false);
-    const publish = vi.fn();
+    const submit = vi.fn();
     const { owner } = mountModalOwner(() => {
       const store = useArticleDraftStore();
       store.openDraft({ ...publishableDraft, title: '' });
-      return { ...useArticlePublishConfirmation({ disabled, onConfirm: publish }), store };
+      return { ...useArticleReviewSubmitConfirmation({ disabled, onConfirm: submit }), store };
     });
-    const label = '确认发布';
+    const label = '确认提交';
     owner.open();
     await nextTick();
     expect(document.body.textContent).toContain('请填写文章标题');
@@ -233,10 +234,10 @@ describe('按需创建的确认弹窗', () => {
     await nextTick();
     expect(findButton(label)?.disabled).toBe(false);
 
-    // 表单已失效但按钮尚未重绘时，也不能发布。
+    // 表单已失效但按钮尚未重绘时，也不能提交审核。
     owner.store.setForm({ bodyHtml: '<p>正文</p><img src="https://test.local/images/article/unregistered.jpg">' });
     clickButton(label);
-    expect(publish).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
     await nextTick();
     expect(document.body.textContent).toContain('正文包含未上传或无效的图片');
     expect(findButton(label)?.disabled).toBe(true);
@@ -252,53 +253,58 @@ describe('按需创建的确认弹窗', () => {
     expect(document.body.textContent).toContain('将先保存本页修改');
     expect(findButton(label)?.disabled).toBe(true);
     clickButton(label);
-    expect(publish).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
 
     disabled.value = false;
     await nextTick();
     expect(findButton(label)?.disabled).toBe(false);
     clickButton(label);
     clickButton(label);
-    expect(publish).toHaveBeenCalledTimes(1);
-    await expectModalClosed('确认发布文章？');
+    expect(submit).toHaveBeenCalledTimes(1);
+    await expectModalClosed('确认提交审核？');
   });
 
-  it('切换到另一份有效草稿时立即作废旧弹窗的发布确认', async () => {
-    const publish = vi.fn();
+  it('切换到另一份有效草稿时立即作废旧弹窗的提交审核确认', async () => {
+    const submit = vi.fn();
     const { owner } = mountModalOwner(() => {
       const store = useArticleDraftStore();
       store.openDraft(publishableDraft);
-      return { ...useArticlePublishConfirmation({ disabled: ref(false), onConfirm: publish }), store };
+      return { ...useArticleReviewSubmitConfirmation({ disabled: ref(false), onConfirm: submit }), store };
     });
     owner.open();
     await nextTick();
-    expect(findButton('确认发布')?.disabled).toBe(false);
+    expect(findButton('确认提交')?.disabled).toBe(false);
 
     owner.store.openDraft({ ...publishableDraft, id: 'draft-2' });
-    clickButton('确认发布');
-    expect(publish).not.toHaveBeenCalled();
-    await expectModalClosed('确认发布文章？');
+    clickButton('确认提交');
+    expect(submit).not.toHaveBeenCalled();
+    await expectModalClosed('确认提交审核？');
 
     owner.open();
     await nextTick();
-    expect(findButton('确认发布')?.disabled).toBe(false);
-    clickButton('确认发布');
-    expect(publish).toHaveBeenCalledTimes(1);
-    await expectModalClosed('确认发布文章？');
+    expect(findButton('确认提交')?.disabled).toBe(false);
+    clickButton('确认提交');
+    expect(submit).toHaveBeenCalledTimes(1);
+    await expectModalClosed('确认提交审核？');
   });
 
-  it('发布冲突弹窗独立检查权限，打开后撤权立即禁用刷新', async () => {
-    const allowed = ref(true);
-    hasAuth.mockImplementation(() => allowed.value);
-    const refresh = vi.fn();
+  it('提交版本冲突弹窗可加载最新版本，禁用期间不触发加载', async () => {
+    const disabled = ref(false);
+    const reload = vi.fn();
     const root = document.createElement('div');
     document.body.append(root);
     const app = createApp(() =>
-      h(ArticlePublishConflictDialog, { show: true, busy: false, message: null, version: null, onRefresh: refresh })
+      h(ArticleSubmitConflictDialog, {
+        show: true,
+        busy: false,
+        message: '文章版本已更新',
+        disabled: disabled.value,
+        onReload: reload
+      })
     );
     app.component('NModal', NModal);
     app.component('NButton', NButton);
-    app.directive('permission', permission);
+    app.component('NInput', NInput);
     disposals.push(() => {
       app.unmount();
       root.remove();
@@ -306,15 +312,15 @@ describe('按需创建的确认弹窗', () => {
     app.mount(root);
     await nextTick();
 
-    const label = '重新获取线上版本';
+    const label = '加载最新版本';
     expect(findButton(label)?.disabled).toBe(false);
     clickButton(label);
-    expect(refresh).toHaveBeenCalledTimes(1);
-    allowed.value = false;
+    expect(reload).toHaveBeenCalledTimes(1);
+    disabled.value = true;
     await nextTick();
     expect(findButton(label)?.disabled).toBe(true);
     clickButton(label);
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('删除确认入口只接收已选中的节点', () => {
@@ -370,4 +376,42 @@ describe('按需创建的确认弹窗', () => {
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     await expectModalClosed('删除文件夹');
   });
+});
+
+it.each([true, false])('冲突内容复制成功=%s，始终保留可恢复的当前内容', async allowed => {
+  const copy = vi.fn<(value: string) => Promise<void>>();
+  if (allowed) copy.mockResolvedValue(undefined);
+  else copy.mockRejectedValue(new Error('clipboard unavailable'));
+  const oldClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } });
+  const pinia = createPinia();
+  const store = useArticleDraftStore(pinia);
+  store.openDraft(publishableDraft);
+  store.setForm({ title: '尚未保存的本地标题', bodyHtml: '<p>本地正文</p>' });
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createApp(() => h(ArticleSubmitConflictDialog, { show: true, busy: false, message: '版本冲突' })).use(
+    pinia
+  );
+  app.component('NModal', NModal).component('NButton', NButton).component('NInput', NInput);
+  disposals.push(() => {
+    app.unmount();
+    root.remove();
+    if (oldClipboard) Object.defineProperty(navigator, 'clipboard', oldClipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  });
+  app.mount(root);
+  await nextTick();
+  clickButton('复制本页内容');
+  await vi.waitFor(() => expect(copy).toHaveBeenCalledOnce());
+  expect(JSON.parse(copy.mock.calls[0][0])).toMatchObject({ title: '尚未保存的本地标题', bodyHtml: '<p>本地正文</p>' });
+  const textarea = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="本页内容副本"]');
+  expect(textarea?.readOnly).toBe(true);
+  expect(textarea?.value).toContain('尚未保存的本地标题');
+  await vi.waitFor(() => {
+    const status = document.querySelector('[role="dialog"] [role="status"]');
+    expect(status).not.toBeNull();
+    expect(status?.textContent?.trim()).toBeTruthy();
+  });
+  expect(store.form.title).toBe('尚未保存的本地标题');
 });
